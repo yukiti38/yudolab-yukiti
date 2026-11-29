@@ -166,8 +166,17 @@
     <button class="ghost" id="debugHorseBtn">🐛 デバッグ馬を作成</button>
     <details class="hdrmenu"><summary>⚙ その他</summary><div class="hdrmenu-body"><button id="manualBtn">📖 マニュアル</button><div class="sub">遊び方とシステムの解説です</div><button id="resetBtn" style="margin-top:10px;">最初から（データ削除）</button><div class="sub">セーブデータを消して最初からやり直します（誤操作防止のため、2回押す必要があります）</div><div class="sub" style="margin-top:10px;">冠名（任意）：<span id="kanmuriNow">（なし）</span></div><div class="flex"><input type="text" id="kanmuriInput" size="10"><button id="kanmuriBtn">設定</button></div><div class="sub">設定すると、これから生まれる産駒の名前の頭に付きます。空欄で設定すると解除されます</div><div class="sub" style="margin-top:10px;">頭数上限（繁殖牝馬・デビュー馬）の拡張は「牧場施設」タブでできます。若馬の売買は5月のセリ（繁殖タブ）です</div><div class="flex"><button id="autoCfgBtn">🤖 自動操作の設定（まったり・スキップ時）</button></div><div class="sub">スキップで時間を飛ばす間の自動処理（自動出走・自動種付け・自動購入など）は、ここからいつでも設定できます</div></div></details>
     <button class="ghost" id="exportBtn">💾 書き出し</button>
+    <button class="ghost" id="exportTextBtn">📋 テキスト書き出し</button>
     <button class="ghost" id="importBtn">📥 読み込み</button>
     <input type="file" id="importFile" accept="application/json,.json" style="display:none;">
+    <div id="exportTextOverlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:999;align-items:center;justify-content:center;">
+      <div style="background:#fff;color:#222;max-width:640px;width:92%;max-height:86vh;overflow:auto;border-radius:10px;padding:16px;">
+        <div style="font-weight:bold;margin-bottom:6px;">セーブデータ（JSONテキスト）</div>
+        <div class="sub">ダウンロードが使えない環境（アプリ内ブラウザなど）向けの予備口です。全文をコピーしてテキストファイルに貼り付け、.json で保存すれば「読み込み」で使えます。</div>
+        <textarea id="exportTextArea" readonly style="width:100%;height:40vh;margin-top:8px;"></textarea>
+        <div class="flex" style="margin-top:8px;"><button id="exportCopyBtn">📋 コピー</button><button class="ghost" id="exportCloseBtn">閉じる</button></div>
+      </div>
+    </div>
     <button class="ghost" id="mattariBtn">🌙 まったりモード OFF</button>
     <span id="mattariCtl" style="display:none;"><select id="mattariSpeed"><option value="10">ゆっくり（1週10秒）</option><option value="4">ふつう（1週4秒）</option><option value="1.5">はやい（1週1.5秒）</option><option value="0.5">かなり早い（1週0.5秒）</option></select><button class="ghost" id="mattariPauseBtn">⏸ 一時停止</button><button class="ghost" id="mattariCfgBtn">まったり設定</button></span>
   </div>
@@ -788,6 +797,19 @@ function ensureParams(){
       }
       h.ovPts = p;
     }
+    if(h.deepF == null) h.deepF = 0; /* 項目285：芯疲労の旧セーブ補完 */
+    if(h.g1Wins == null){ /* 項目289：勝ち数カウンター等の旧セーブ補完（戦績から1回だけ数える。以後はレース時に加算） */
+      let g1 = 0, gd = 0, fl = 0, derby = false;
+      for(const r of (h.results || [])){
+        if(r.finish !== 1) continue;
+        if(isG1Grade(r.grade)) g1++;
+        if(GRADED_SET.includes(r.grade)) gd++;
+        const lv = raceLevelOf(r.grade); const f = lv >= 10 ? 9 : lv >= 8 ? 8 : lv >= 6 ? 6 : 0; if(f > fl) fl = f;
+        if(r.race === "日本ダービー" && (!r.course || r.course === "東京")) derby = true;
+      }
+      h.g1Wins = g1; h.gradedWins = gd; h.floorLv = fl; h.derbyWin = derby;
+      h.crownWin = !!h.crown3 || crownRouteDone(h);
+    }
   }
   for(const st of S.stallions){ stallionGen(st); if(!st.coat) st.coat = randomCoat(); }
 }
@@ -863,9 +885,9 @@ function raceBase(h, race){
   const gg = goingOf(absWeek(), courseOf(race, S.year), race.surface); /* v3.11：重・不良ではスタミナの比重が上がる */
   if(gg === 2) w = Math.max(0, w - 0.05); else if(gg === 3) w = Math.max(0, w - 0.10);
   const blend = paramNow(h,"spd")*w + paramNow(h,"sta")*(1-w);
-  return blend * (0.82 + h.condition/500) * (1 - h.fatigue/260);
+  return blend * (0.72 + h.condition*0.003) * (1 - h.fatigue/260); /* 項目278：状態（調子）の効きを拡大（状態100→×1.02／80→×0.96／60→×0.90／40→×0.84）。天井は旧水準に保ち、低状態側だけ急にする */
 }
-function effAbility(h){ const a = effAvg(h); return (a >= 0 ? a : (h.ability || 70) * maturity(h)) * (0.82 + h.condition/500) * (1 - h.fatigue/260); } /* v8.0：育ち具合込みの実効平均で */
+function effAbility(h){ const a = effAvg(h); return (a >= 0 ? a : (h.ability || 70) * maturity(h)) * (0.72 + h.condition*0.003) * (1 - h.fatigue/260); } /* v8.0：育ち具合込みの実効平均で／項目278：状態（調子）の効きを拡大 */
 /* 実効パラメータの平均（現在の強さ。成熟のみ込み、状態・疲労は除く）。一覧の評価ソート用（v0.50） */
 function effAvg(h){ if(h.spd == null) return -1; return (paramNow(h,"spd") + paramNow(h,"sta") + paramNow(h,"gut") + paramNow(h,"pow")) / 4; }
 /* ===== 脚質（適性はパラメータ依存：スタミナ→逃げ・先行、スピード→差し・追込、根性は全てにプラス） ===== */
@@ -1118,7 +1140,7 @@ function monthlyTraining(){
   /* 自動調教（まったり）：手動設定していない現役馬にメニューを付ける（苦手馬場→そのメニュー、無ければ坂路） */
   if(autoActive() && S.mattari.auto.train){
     for(const h of S.horses){
-      if(h.status !== "racehorse" || h.retired || h.spd == null || h.trainManual) continue;
+      if(h.status !== "racehorse" || h.retired || h.spd == null || h.trainManual || h.restAuto) continue; /* 項目279：自動休養中の馬は調教メニューで上書きしない */
       if(ageOf(h) < 2) continue;
       if(growthMult(h, ageOf(h) + (S.month - 1) / 12) <= 0) continue; /* 育ち切った馬には付けない（疲労だけ付くため） */
       /* 苦手な馬場があればそのメニュー（適性も一緒に鍛える）、無ければ坂路（最も伸びる）。
@@ -1264,7 +1286,7 @@ function tributePass(){ /* v8.2.1（オーナー発案）：上納金。資金10
   return tax;
 }
 function tourismFame(h){
-  let f = g1WinCount(h) * 1000 + gradedWinList(h).length * 250 + Math.floor((h.earnings || 0) / 10000) * 100;
+  let f = g1WinCount(h) * 1000 + gradedWinCount(h) * 250 + Math.floor((h.earnings || 0) / 10000) * 100;
   if(isHof(h)) f = Math.round(f * 1.5);
   return f;
 }
@@ -1326,7 +1348,10 @@ function finishBreakdownText(h){ const b = finishBreakdown(h); return "(" + b[0]
    （グレードは含めない：ネオムターフカップのように年度で格が変わるレースでも一致させる）。
    対象は重賞のみ（GI〜GIII・JpnI〜III、リステッドは除く）。売却した馬は戦績が残らないため対象外 */
 const CONQUEST_GRADES = ["GI","GII","GIII","G1","G2","G3","JpnI","JpnII","JpnIII","J-GI","J-GII","J-GIII"]; /* v5.0：障害重賞も制覇マークの対象 */
-function gradedWinIndex(){
+/* 項目290（オーナー決定 2026-11-29）：制覇記録はカレンダー側の保存値（S.conquest）で持つ。
+   レースごとに「勝ち数・最近勝った年・最近の勝ち馬」だけを、重賞勝ちのたびに更新する。
+   全馬の戦績を毎回走査する gradedWinIndex は廃止（初回だけ旧データから組み立てる） */
+function buildConquest(){
   const idx = {};
   const keyOf = r => { const m = /^(\d+)年(\d+)月第(\d+)週/.exec(r.when || ""); return m ? (+m[1])*10000 + (+m[2])*100 + (+m[3]) : 0; };
   for(const h of S.horses){
@@ -1341,6 +1366,34 @@ function gradedWinIndex(){
     }
   }
   return idx;
+}
+function gradedWinIndex(){ if(!S.conquest) S.conquest = buildConquest(); return S.conquest; }
+function updateConquest(rec, h){
+  if(!rec || !rec.race) return;
+  const idx = gradedWinIndex();
+  const key = rec.race + "|" + (isRotRaceName(rec.race) ? "" : (rec.course || ""));
+  const e = idx[key] || (idx[key] = { count: 0, latestK: -1, latestYear: 0, latestHorse: "" });
+  e.count++; e.latestYear = S.year; e.latestHorse = h.name;
+}
+/* 項目293（オーナー決定 2026-11-29）：年ごとのまとめは数字だけを年別集計（S.yearStats）に残す。
+   レースのたびに加算し、引退馬が項目291で削減されても年間の出走・勝利・賞金は残る。
+   初回だけ既存の戦績から組み立てる */
+function buildYearStats(){
+  const idx = {};
+  for(const h of S.horses) for(const r of (h.results || [])){
+    const y = parseInt(r.when, 10); if(isNaN(y)) continue;
+    const a = idx[y] || (idx[y] = { starts: 0, wins: 0, prize: 0, perHorse: {} });
+    a.starts++; if(r.finish === 1) a.wins++; a.prize += r.prize || 0;
+    a.perHorse[h.name] = (a.perHorse[h.name] || 0) + (r.prize || 0);
+  }
+  return idx;
+}
+function yearStatsIndex(){ if(!S.yearStats) S.yearStats = buildYearStats(); return S.yearStats; }
+function addYearStat(h, finish, prize){
+  const idx = yearStatsIndex();
+  const a = idx[S.year] || (idx[S.year] = { starts: 0, wins: 0, prize: 0, perHorse: {} });
+  a.starts++; if(finish === 1) a.wins++; a.prize += prize || 0;
+  a.perHorse[h.name] = (a.perHorse[h.name] || 0) + (prize || 0);
 }
 /* 重賞勝ちの表示用まとめ（v3.7・オーナー要望）：同じレース（名前・グレード・競馬場）の勝ちは
    「有馬記念（GI・2026,2027）」のように年を並べて1件に畳む。連覇・複数回勝ちの多い馬で
@@ -1474,7 +1527,7 @@ function recordSale(h, price){
     starts:(h.results?h.results.length:0)+(h.preStarts||0), wins:h.wins||0, earnings:h.earnings||0,
     year:S.year, price:price, wasBroodmare:h.status==="broodmare", origin:h.origin||null,
     rank: h.status==="broodmare" ? mareRankOf(h) : null,
-    g1Wins: g1WinCount(h), gradedWins: gradedWinList(h).length, derbyWin: hasDerbyWin(h), legend: !!h.hofLegend,
+    g1Wins: g1WinCount(h), gradedWins: gradedWinCount(h), derbyWin: hasDerbyWin(h), legend: !!h.hofLegend,
     repWin: repWinOf(h), y1: yrs.length ? Math.min(...yrs) : null, y2: yrs.length ? Math.max(...yrs) : null });
 }
 /* 売却済みでも殿堂条件を満たすか（旧い売却記録は賞金の条件だけで判定する） */
@@ -1995,6 +2048,21 @@ function facilityCompletions(){
    トグルがONのとき、工事が空いていれば週に1件だけ次レベルへ進める。一番レベルの低い施設を優先し、
    同レベルなら診療所→温泉→調教→分娩舎→厩舎の順。レベル別条件（項目275）は自動でもそのまま適用し、
    強化後も所持資金10億は残す（運転資金を切らさないための安全ライン）。手動プレイには影響しない */
+/* 項目279：自動管理の休養。まったり／スキップ時（自動調教トグルON）、手動設定していない現役馬は
+   疲労50以上で自動で休養に回り、疲労20以下で調教（坂路）に戻る。従来は休養・放牧を自動で付ける処理が
+   どこにも無く、自動管理の馬は常時調教系の方針で回復も調教週の率だけだった（項目278の前提の修正） */
+function autoRestPass(){
+  if(!autoActive() || !(S.mattari && S.mattari.auto && S.mattari.auto.train)) return;
+  for(const h of S.horses){
+    if(h.status !== "racehorse" || h.retired || h.trainManual) continue;
+    if(isInjured(h)) continue;
+    if(h.restAuto){
+      if((h.fatigue || 0) <= 20){ h.policy = "slope"; h.restAuto = false; h.trainAuto = true; }
+    } else if((h.fatigue || 0) >= 50){
+      h.policy = "rest"; h.restAuto = true;
+    }
+  }
+}
 function autoFacilityPass(){
   if(!autoActive() || !(S.mattari && S.mattari.auto && S.mattari.auto.facility)) return;
   const order = ["clinic", "onsen", "training", "foaling", "stable"];
@@ -2239,7 +2307,7 @@ async function boot(){
   ensureParams(); render();
 }
 /* v0.29 移行：単一スロット登録（enteredRaceKey）→週別登録（entries）、成長型の内部細分化（gtype）付与、若馬売却の個体ノイズ付与 */
-function migrateV029(){ trimClosedDetails(); /* v8.4：既存セーブの閉じた馬も読み込み時に落とす */
+function migrateV029(){ reduceClosedDetails(); /* 項目291：既存セーブの閉じた馬も読み込み時に削減する */
   if(!S.raceRecords) S.raceRecords = {}; if(!S.recordLog) S.recordLog = []; /* v8.5 */
   denPass(); /* v8.5：名馬列伝 */
   invalidateIdx(); /* v7.6：読み込み・移行のたびに索引を作り直す */
@@ -2444,7 +2512,10 @@ const CROWN_FILLY = ["桜花賞","オークス","秋華賞"];
 const WIN_MARKS = [50,100,200,300,500,750,1000,1500,2000,3000];
 const PRIZE_MARKS = [100000,300000,500000,1000000,2000000,5000000,10000000]; // 万円（10億・30億・50億・100億・200億・500億・1000億）
 function hasG1Win(h){ return h.results.some(r=>r.finish===1 && isG1Grade(r.grade)); }
-function g1WinCount(h){ return h.results.filter(r=>r.finish===1 && isG1Grade(r.grade)).length; }
+/* 項目289（オーナー決定 2026-11-29）：勝ち数はカウンター方式。レース時に加算し、読み手は保存値を優先する
+   （保存値が無い場合だけ戦績から数える＝inbredInfoOf と同じ流儀）。戦績を残さなくても集計が成り立つための前提 */
+function g1WinCount(h){ return h.g1Wins != null ? h.g1Wins : (h.results || []).filter(r=>r.finish===1 && isG1Grade(r.grade)).length; }
+function gradedWinCount(h){ return h.gradedWins != null ? h.gradedWins : gradedWinList(h).length; }
 function isFillyOnlyRace(race){ const c = (race && race.conditions) || ""; return c.includes("牝") && !c.includes("牡"); }
 /* Filly debuff (v8.3, オーナー decision): in mixed-sex races only, a filly's score is x0.99.
    Ability generation is sex-neutral and fillies also get the -2kg allowance, so a generation's
@@ -2476,14 +2547,14 @@ function fillyMixedWinAt3(h){
 /* v4.4（オーナー指示 2026-11-18）：殿堂の称号「牧場の優駿」。日本ダービー（東京）を勝った馬は、
    牧場初かどうかに関係なく全員が称号を得て自動で殿堂入りする。戦績から動的に判定するので、
    過去のダービー勝ち馬にもそのまま遡及する（保存フラグは持たない）。東京ダービー（大井）は対象外 */
-function hasDerbyWin(h){ return (h.results || []).some(r => r.finish === 1 && r.race === "日本ダービー" && (!r.course || r.course === "東京")); }
-function titleLabels(h){ return hasDerbyWin(h) ? ["牧場の優駿"] : []; }
+function hasDerbyWin(h){ return h.derbyWin != null ? !!h.derbyWin : (h.results || []).some(r => r.finish === 1 && r.race === "日本ダービー" && (!r.course || r.course === "東京")); } /* 項目289：保存値（derbyWin）優先 */
+function titleLabels(h){ const ls = []; if(hasDerbyWin(h)) ls.push("牧場の優駿"); if(h.crownWin) ls.push("三冠王"); return ls; } /* 項目289：三冠達成に称号「三冠王」 */
 function titleBadgeHtml(h){ return titleLabels(h).map(t => " <span class='ok'>👑 " + t + "</span>").join(""); }
 /* v4.1（オーナー決定 2026-11-18）：殿堂入りは「生涯賞金10億円以上」または「G1級5勝以上」のどちらか
    （v3.7の両方必須から置き換え）。経過措置（hofVeteran）は v4.2.1 で廃止し、新条件に一本化した。
    牧場初の重賞勝ち馬・初のG1勝ち馬は hofLegend で無条件に殿堂入りする */
-function hofEligible(h){ return h.results.length>0 && ((h.earnings||0)>=100000 || g1WinCount(h)>=5); }
-function isHof(h){ return hofEligible(h) || !!h.hofLegend || !!h.hofManual || hasDerbyWin(h); /* v4.4：ダービー勝ち馬は称号「牧場の優駿」で自動殿堂入り */ } /* v4.2.1：経過措置（hofVeteran）は殿堂判定から外し、新条件に一本化（オーナー指示） */
+function hofEligible(h){ return (((h.results && h.results.length) || (h.preStarts || 0)) && ((h.earnings||0)>=100000 || g1WinCount(h)>=5)); } /* 項目289：入力は保存値（賞金・G1勝ち数カウンター）だけ。競走終了後はどちらも変わらないため、判定は引退時に確定したのと等価になる */
+function isHof(h){ return hofEligible(h) || !!h.hofLegend || !!h.hofManual || hasDerbyWin(h) || !!h.crownWin; /* v4.4：ダービー勝ち馬は称号「牧場の優駿」で自動殿堂入り／項目289：三冠達成も自動殿堂入り */ } /* v4.2.1：経過措置（hofVeteran）は殿堂判定から外し、新条件に一本化（オーナー指示） */
 /* v4.3：任意殿堂入り（オーナー発案 2026-11-18）。条件を満たさない引退馬でもプレイヤーの任意で殿堂に残せる。
    基本は通常引退で、自動では入らない。引退確認モーダルのチェックか、引退馬のページのボタンから切り替える */
 function toggleHofManual(h){
@@ -2504,23 +2575,72 @@ function careerEndYear(h){
   return y != null ? y : (h.birthYear || S.year) + 8;
 }
 /* v4.1（オーナー決定 2026-11-18）：引退から50年が経った馬は詳細を閉じる。殿堂馬は無期限。
-   データ自体は消さない（牝系の集計・血統は従来どおり効く） */
+   項目291（オーナー決定 2026-11-29）：閉じた馬のデータは名前・生涯賞金だけに削減される
+   （例外：列伝馬・牧場記録の保持者は全データを残す。牝系の鎖にいる母は id と damId も残す） */
 function detailClosed(h){
   if(!isAlumni(h)) return false;
   if(isHof(h)) return false;
   return (S.year - careerEndYear(h)) >= 50;
 }
-/* Detail trim (v8.4, オーナー decision): once a horse's detail is closed, strip the heavy
-   per-race display fields from its results. Aggregates (graded/G1 wins, progeny records,
-   female lines, jockey career counts) read only the kept fields, so they are unaffected.
-   A horse inducted afterwards reopens without the stripped fields (オーナー's call:
-   what cannot be seen has no meaning). */
-const RESULT_TRIM_DROP = ["pass", "comment", "pace", "style", "time", "agari", "winTime", "bodyWeight", "weightDiff", "transport", "jockey", "weight"];
-function trimClosedDetails(){
-  for(const h of S.horses){
-    if(h.trimmed || !detailClosed(h)) continue;
-    for(const r of (h.results || [])) for(const k of RESULT_TRIM_DROP) delete r[k];
-    h.trimmed = true;
+/* ================= 牧場記録（項目292・オーナー決定 2026-11-29） =================
+   歴代記録8項目（最長現役は入れない）。全馬から集計し、売却済みの馬は要約に残る
+   賞金・勝ち数・G1勝ち数だけを対象に含める。保持者は項目291のデータ削減の例外に
+   なるため、集計は削減と同じ farmRecords() で行う */
+function farmRecords(){
+  const out = [];
+  const hs = S.horses || [], sold = S.soldHorses || [];
+  const bestOf = (list, val) => { let b = null, bv = 0; for(const h of list){ const v = val(h) || 0; if(v > bv){ bv = v; b = h; } } return b ? { h: b, v: bv } : null; };
+  const pick = (a, b) => (a && b) ? (b.v > a.v ? b : a) : (a || b);
+  let r = pick(bestOf(hs, h => h.earnings), bestOf(sold, s => s.earnings));
+  if(r) out.push({ label: "賞金王", h: r.h, sold: !hs.includes(r.h), v: r.v, disp: man(r.v), sub: "" });
+  r = pick(bestOf(hs, h => h.wins), bestOf(sold, s => s.wins));
+  if(r) out.push({ label: "最多勝", h: r.h, sold: !hs.includes(r.h), v: r.v, disp: r.v + "勝", sub: "" });
+  r = pick(bestOf(hs, h => g1WinCount(h)), bestOf(sold, s => s.g1Wins));
+  if(r) out.push({ label: "G1級最多勝", h: r.h, sold: !hs.includes(r.h), v: r.v, disp: r.v + "勝", sub: "" });
+  r = bestOf(hs, h => (h.results ? h.results.length : 0) + (h.preStarts || 0));
+  if(r) out.push({ label: "最多出走", h: r.h, sold: false, v: r.v, disp: r.v + "戦", sub: "" });
+  let streak = null;
+  for(const h of hs){ let cur = 0, mx = 0; for(const rr of (h.results || [])){ cur = rr.finish === 1 ? cur + 1 : 0; if(cur > mx) mx = cur; } if(mx > 0 && (!streak || mx > streak.v)) streak = { h, v: mx }; }
+  if(streak) out.push({ label: "最多連勝", h: streak.h, sold: false, v: streak.v, disp: streak.v + "連勝", sub: "" });
+  let prize = null, oldest = null, jump = null;
+  for(const h of hs){
+    let jw = 0;
+    for(const rr of (h.results || [])){
+      if((rr.prize || 0) > 0 && (!prize || rr.prize > prize.v)) prize = { h, v: rr.prize, sub: rr.race + "（" + (parseInt(rr.when, 10) || "") + "年）" };
+      if(rr.finish === 1){
+        const age = (parseInt(rr.when, 10) || 0) - (h.birthYear || 0);
+        if(age > 0 && (!oldest || age > oldest.v)) oldest = { h, v: age, sub: rr.race };
+        if(rr.surface === "障害") jw++;
+      }
+    }
+    if(jw > 0 && (!jump || jw > jump.v)) jump = { h, v: jw };
+  }
+  if(prize) out.push({ label: "1走の最高賞金", h: prize.h, sold: false, v: prize.v, disp: man(prize.v), sub: prize.sub });
+  if(oldest) out.push({ label: "最高齢勝利", h: oldest.h, sold: false, v: oldest.v, disp: oldest.v + "歳", sub: oldest.sub });
+  if(jump) out.push({ label: "障害最多勝", h: jump.h, sold: false, v: jump.v, disp: jump.v + "勝", sub: "" });
+  return out;
+}
+/* 項目291（オーナー決定 2026-11-29）：詳細が閉じた引退馬は、データ自体を「名前・生涯賞金だけ」に
+   削減する（v8.4の項目落とし＝trimClosedDetails を置き換え）。例外は全データを残す：殿堂馬
+   （detailClosed で除外済み）・列伝馬・牧場記録の保持者。牝系の鎖にいる繁殖牝馬は id と damId
+   （と性別）も残す——鎖が切れると、その牝系は二度と確立できなくなるため */
+function hasLivingDescendant(h, kidsOf){
+  const seen = new Set([h.id]); const stack = [h.id];
+  while(stack.length){ const id = stack.pop(); for(const c of (kidsOf.get(id) || [])){ if(!seen.has(c.id)){ seen.add(c.id); stack.push(c.id); } } }
+  return seen.size > 1;
+}
+function reduceClosedDetails(){
+  const holders = new Set();
+  for(const r of farmRecords()) if(!r.sold && r.h) holders.add(r.h.id);
+  const kidsOf = new Map();
+  for(const h of S.horses) if(h.damId){ if(!kidsOf.has(h.damId)) kidsOf.set(h.damId, []); kidsOf.get(h.damId).push(h); }
+  for(let i = 0; i < S.horses.length; i++){
+    const h = S.horses[i];
+    if(h.reduced || !detailClosed(h)) continue;
+    if(h.den || holders.has(h.id)) continue; /* 列伝馬・記録保持者は残す（殿堂馬は detailClosed で除外済み） */
+    const stub = { id: h.id, name: h.name, earnings: h.earnings || 0, status: h.status, retired: true, results: [], reduced: true };
+    if(h.sex === "牝" && hasLivingDescendant(h, kidsOf)){ stub.sex = "牝"; stub.damId = h.damId || null; }
+    S.horses[i] = stub;
   }
 }
 /* v4.1（オーナー指示 2026-11-18）：初制覇馬のラベル。牧場初の重賞勝ち馬は「牧場初の快挙」、
@@ -2605,6 +2725,17 @@ function denExclude(id){
   delete h.den; h.denExcluded = true;
 }
 function crownLegs(h){ const set = h.sex==="牝" ? CROWN_FILLY : CROWN_COLT; return set.filter(n=>h.results.some(r=>r.finish===1 && r.race===n)); }
+/* 項目289：三冠路線（CROWN_ROUTES の全5路線）のいずれかを同一年に全勝したか */
+function crownRouteDone(h){
+  const byYear = {};
+  for(const r of (h.results || [])){
+    if(r.finish !== 1) continue;
+    const y = parseInt(r.when, 10); if(isNaN(y)) continue;
+    (byYear[y] = byYear[y] || new Set()).add(r.race);
+  }
+  for(const route of CROWN_ROUTES) for(const y in byYear){ if(route.legs.every(n => byYear[y].has(n))) return true; }
+  return false;
+}
 /* その馬（名前）が自家生産で、depth 世代前まで全ての祖先が自家生産かを返す。牧場の外の血（ロスター種牡馬・購入馬・贈呈馬）は false */
 function homebredLine(name, depth){
   const asHorse = S.horses.find(x=>x.name===name);
@@ -2656,7 +2787,7 @@ function raceMilestones(h, race, finish, prize){
   nickRecordWin(h, race); /* v6.2：ニックス実績の記録（重賞以上の勝ち） */
   branchRecordWin(h, race); /* v7.0：子系統の成立実績（G1級の勝ち） */
   /* 重賞初制覇（v0.37・オーナー要望）：その馬にとって初めての重賞勝ちは年表に残す（結果は更新済みなので、重賞勝ちがちょうど1つなら今回が初） */
-  if(GRADED_SET.includes(race.grade) && gradedWinList(h).length===1){
+  if(GRADED_SET.includes(race.grade) && gradedWinCount(h)===1){ /* 項目289：カウンターで判定（加算はレース時） */
     topic("🏆 "+h.name+" が "+race.name+" で重賞初制覇です");
   /* v4.1：牧場初の重賞勝ち馬は殿堂保証（hofLegend） */
   if(GRADED_SET.includes(race.grade) && !M.gd){ M.gd = true; h.hofLegend = true; h.firstGraded = true; }
@@ -2682,6 +2813,7 @@ function raceMilestones(h, race, finish, prize){
     chron("【二冠】"+chronName(h)+" がクラシック二冠を達成した" + (ohte ? "、三冠に王手をかけた" : ""));
     topic("👑 "+h.name+" が二冠達成" + (ohte ? "、三冠に王手です" : "です")); }
   if(legs.length===3 && !h.crown3){ h.crown3 = true; chron("【三冠】"+chronName(h)+" がクラシック三冠を達成した！"); topic("👑👑👑 "+h.name+" が三冠を達成しました！"); }
+  if(finish === 1 && !h.crownWin && crownRouteDone(h)) h.crownWin = true; /* 項目289：三冠達成（全5路線）は殿堂入り＋称号「三冠王」（判定は isHof / titleLabels） */
 }
 function checkHofMilestone(h){
   ensureMile();
@@ -2910,6 +3042,13 @@ function ageRestrictionViolation(h, race){
   if(/(^|[^0-9])4歳/.test(c) && !c.includes("4歳以上") && age!==4) return "4歳限定";
   if(/(^|[^0-9])3歳/.test(c) && !c.includes("3歳以上") && age!==3) return "3歳限定";
   return null;
+}
+/* 項目285：古馬相手（年齢制限のないオープン戦）かどうか。2歳限定・3歳限定は世代戦として除く */
+function isOpenRace(race){
+  const c = race.conditions || "";
+  if(c.includes("2歳") && !c.includes("2歳以上")) return false;
+  if(/(^|[^0-9])3歳/.test(c) && !c.includes("3歳以上")) return false;
+  return true;
 }
 /* ===== 馬場適性（v3.9・オーナー発案 2026-11-17）：芝／ダート別々のステータス =====
    旧仕様は馬場が1カテゴリ（芝／ダート／両刀）で、合わない方は一律×0.90（オーナー：
@@ -3655,6 +3794,7 @@ function runRace(race, entries){
       time: dnfSet.has(h) ? "" : (winTime != null ? (winTime + Math.max(0, winScore - r.score) * 0.15).toFixed(1) : (race.distance_m ? (baseTime + idx*0.35 + rnd(0,0.5)).toFixed(1) : "")), agari: dnfSet.has(h) ? "" : agariFor(h, race, pace, winScore - r.score), winTime: winTime != null ? winTime.toFixed(1) : undefined, prize, jockeyId: (jMap.get(h) || {}).id || undefined, jockey: (jMap.get(h) || {}).name || undefined }; /* v7.0：騎手 */
     if(finish === 1 && (recMarkC || recMarkR)){ rec.recMark = recMarkC ? "C" : "R"; rec.comment += recMarkC ? "。コースレコードで勝利。" : "。レースレコードで勝利。"; } /* v8.5 */
     const pay = prizePayout(prize); /* v0.56：記録は総額、資金に入るのは進上金・源泉徴収を引いた手取り */
+    addYearStat(h, finish, prize); /* 項目293：年別集計への加算（results.push の前に行い、二重計上を避ける） */
     h.results.push(rec); _resVer++; h.earnings += prize; S.funds += pay.net;
     /* 項目272/273：遠征凍結ポイント。海外の着順だけで加減点（下限0）。
        国内成績・成長では戻らない（解除経路は項目273で廃止） */
@@ -3663,9 +3803,17 @@ function runRace(race, entries){
     if(prize > 0 && finish!==1) topic(payoutText(h, pay)); /* v3.7：勝利時は勝利トピックに一本化（賞金の内訳は戦績・資金で確認できる）。2着以下の賞金は従来どおり（勝利系フィルタで落ちるため実質表示されない） */
     revealAffinities(h, race, tfMap.get(h) || 0); /* 相性は走って初めて確定する（v0.52） */
     { const tm = traitMap.get(h); revealTraits(h, race, tm); if(h.traits && h.traits.fresh === "tataki") h._tatakiNext = !!(tm && tm.tatakiStage === 1); } /* v6.0：特性の確定＋叩き良化の段階（次走が2戦目） */
-    if(finish===1){ h.wins++; if(GRADED_SET.includes(race.grade)) h.gradedWin = true; } /* v7.7：リステッド勝ちでは立たない（従来は明示リストに L が混ざっていた） */
+    if(finish===1){ h.wins++; if(GRADED_SET.includes(race.grade)) h.gradedWin = true;
+      /* 項目289：勝ち数カウンター（勝った瞬間に加算。以後の集計は保存値で成り立つ） */
+      if(isG1Grade(race.grade)) h.g1Wins = (h.g1Wins || 0) + 1;
+      if(GRADED_SET.includes(race.grade)) h.gradedWins = (h.gradedWins || 0) + 1;
+      const _flv = raceLevelOf(race.grade); const _fl = _flv >= 10 ? 9 : _flv >= 8 ? 8 : _flv >= 6 ? 6 : 0; if(_fl > (h.floorLv || 0)) h.floorLv = _fl;
+      if(race.name === "日本ダービー" && courseOf(race, S.year) === "東京") h.derbyWin = true;
+      if(CONQUEST_GRADES.includes(race.grade)) updateConquest(rec, h); /* 項目290：カレンダーの制覇記録はカレンダー側で持つ */
+    } /* v7.7：リステッド勝ちでは立たない（従来は明示リストに L が混ざっていた） */
     if(finish===1 && GRADED_SET.includes(race.grade)) maybeAutoRotation(h, race); if(finish===1) maybeTrialRotation(h, race); /* v5.5：トライアル・前哨戦を勝つと本番を1回限りで自動指定 */ /* v3.1：自動ローテーション（重賞勝ちで翌年の指定を自動で付ける） */
-    h.fatigue = clamp(h.fatigue + Math.round((irnd(34,52) + weightBurden(r.wall)) * (h.talent === "tireless" ? 0.7 : 1)), 0, 100); /* v4.2：タフガイは疲れにくい */
+    h.fatigue = clamp(h.fatigue + Math.round((raceFatigueBase(race) + weightBurden(r.wall)) * (h.talent === "tireless" ? 0.7 : 1) * (ageOf(h) <= 3 ? 1.2 : 1)), 0, 100); /* v4.2：タフガイは疲れにくい／項目278：疲労の付き方は格で差（G1級46〜64・重賞等38〜54・条件戦等30〜44＝raceFatigueBase）、2・3歳は×1.2 */
+    if(raceLevelOf(race.grade) >= 10) h.deepF = Math.min(100, (h.deepF || 0) + 40 + (ageOf(h) === 3 && isOpenRace(race) ? 25 : 0)); /* 項目285：芯疲労。G1級1走で+40（積み上げ・上限100）。3歳が古馬相手のG1級を走ると+25＝合計65 */
     h.condition = clamp(h.condition - Math.round(irnd(6,16) * (h.talent === "tireless" ? 0.7 : 1) * (h.traits && h.traits.cond === "down" ? 1.25 : 1)), 5, 100); /* v4.2：タフガイは状態を崩しにくい／v6.0：状態の波（維持しにくい）は落ちが大きい */
     /* 滞在の更新（v0.51）：遠方の競馬場で走ったら約2か月は現地滞在。ホーム側に戻れば滞在は解消 */
     if(race.sector!=="overseas"){
@@ -3736,7 +3884,9 @@ function advanceWeek(){
       else if(isInjured(h)){ h.fatigue = clamp(h.fatigue-2*rec,0,100); h.condition = clamp(h.condition+traitCondGain(h, 10),5,100); }
       else if(h.policy==="pasture"){ const pm = h.traits && h.traits.pasture === "refresh" ? 1.25 : h.traits && h.traits.pasture === "lax" ? 0.75 : 1; h.fatigue = clamp(h.fatigue-Math.round(1.5*rec*pm),0,100); h.condition = clamp(h.condition+traitCondGain(h, h.traits && h.traits.pasture === "refresh" ? 18 : h.traits && h.traits.pasture === "lax" ? 8 : 12),5,100); } /* v6.0：放牧リフレッシュ型は放牧の回復が大きい／緩む型は小さい */
       else if(h.policy==="rest"){ h.fatigue = clamp(h.fatigue-2*rec,0,100); h.condition = clamp(h.condition+traitCondGain(h, 10),5,100); }
-      else { const am = h.aptActive ? 0.5 : 1; h.fatigue = clamp(h.fatigue-Math.round(rec*am),0,100); h.condition = clamp(h.condition+traitCondGain(h, 5),5,100); } /* v6.0：状態の波（上がりやすい）は状態の上昇が大きい／v7.2：適正調教中は疲労が溜まりやすい（回復半分） */
+      else { const am = h.aptActive ? 0.4 : 0.8; h.fatigue = clamp(h.fatigue-Math.round(rec*am),0,100); h.condition = clamp(h.condition+traitCondGain(h, 5),5,100); } /* v6.0：状態の波（上がりやすい）は状態の上昇が大きい／v7.2：適正調教中は疲労が溜まりやすい（回復半分）／項目278：調教週の疲労回復は rec×0.8（適正調教中は×0.4）——休養・放牧より抜けが遅い（当初×0.6で組んだら45年プローブの出生が639→147に崩れたため×0.8に緩和） */
+      if(h.deepF){ const dd = (h.aff && h.aff.recAff === "○" ? 12 : h.aff && h.aff.recAff === "✕" ? 3 : 5) + (h.policy === "pasture" ? 12 : 0); h.deepF = Math.max(0, h.deepF - dd); if(h.fatigue < h.deepF) h.fatigue = h.deepF; } /* 項目285：芯疲労の減衰（体質○12／−5／✕3、放牧中は+12）と疲労の下限。芯が残る間は通常回復で疲労が芯を下回らない */
+      { const capC = condCapOf(h); if(h.condition > capC) h.condition = Math.max(capC, h.condition - 6); } /* 項目278：状態の実効上限は疲労が決める（condCapOf）。上限より上にある間は週−6ずつ上限へ寄る＝疲労が状態を引っ張る */
     }
   }
   /* 週の終わりの自動種付け（v7.0.2・オーナー 提案）：2月第1週／4月第1週を「終える」ときに一巡する。
@@ -3761,6 +3911,7 @@ function advanceWeek(){
   weeklyEvents();
   /* 贈呈馬の自動受け入れ（v3.1・まったりモード）：届いた贈呈馬は辞退せず全て迎える */
   if(autoActive() && S.mattari.auto.gift){ while(S.giftQueue && S.giftQueue.length) acceptGift(S.giftQueue[0].name); }
+  autoRestPass(); /* 項目279：自動管理の休養（疲労50以上で休養、20以下で調教復帰） */
   rotationPass(); /* v2.2：ローテーション（出走指定）。自動出走より先に処理し、指定馬は自動出走側で対象外にする */
   autoEntryPass(); /* v2.0：自動出走。skipTo／nextEvent も advanceWeek を経由するので、ここに置けばスキップ中も毎週必ず走る */
   jumpAutoPass(); /* v5.1：障害のみ自動出走（ボタンONの馬だけ） */
@@ -3783,7 +3934,7 @@ function inheritGrowth(a, b){
   return g;
 }
 function onNewYear(){
-  trimClosedDetails(); /* v8.4：詳細が閉じた馬の重い項目を落とす */
+  reduceClosedDetails(); /* 項目291：詳細が閉じた引退馬を名前・生涯賞金だけに削減する */
   denPass(); /* v8.5：名馬列伝の生成・追記 */
   snapshotRanks();
   nickYearEnd(); /* v6.2：ニックス候補の昇格（約5%）・消滅の年末判定 */
@@ -4188,6 +4339,7 @@ function autoAbilityLevel(h){
    閉ざされる「谷」（2026-11-27 実プレイ観測：オグリライラック／ゴールドロード）を潰す。
    G2番長（G1で勝ちきれないがG2では上位）とG3メインの主戦場も同じ形で守る */
 function careerFloorLevel(h){
+  if(h.floorLv != null) return h.floorLv; /* 項目289：保存値（勝った最高格のフロア値）優先 */
   let f = 0;
   for(const r of (h.results || [])){
     if(r.finish !== 1) continue;
@@ -4198,10 +4350,11 @@ function careerFloorLevel(h){
   }
   return f;
 }
-/* フロアが効く期間：その馬のピーク（peakOf）＋1.3年まで＝growthStage の「充実期」の
-   終わりと一致。成長途中の若い馬（ダービー馬の3歳秋など）も勝った時点から守り、
-   円熟期以降は下限が外れてフォームどおりに落ちる（オーナーの「充実期なら止まる」設計） */
-function primeFloorActive(h){ return ageOf(h) - peakOf(h) <= 1.3; }
+/* フロアが効く期間：その馬のピーク（peakOf）＋1.0年まで（項目277：当初は充実期の
+   終わり＝＋1.3年で実装したが、オーナー判断 2026-11-29 で＋1.0年に確定）。
+   成長途中の若い馬（ダービー馬の3歳秋など）も勝った時点から守り、
+   期間を過ぎれば下限が外れてフォームどおりに落ちる（オーナーの「充実期なら止まる」設計） */
+function primeFloorActive(h){ return ageOf(h) - peakOf(h) <= 1.0; }
 function autoTargetLevel(h){
   const form = autoFormLevel(h);
   let ab = autoAbilityLevel(h);
@@ -4215,7 +4368,7 @@ function autoTargetLevel(h){
   }
   let t = Math.max(form, ab);
   const fl = careerFloorLevel(h);
-  if(fl > t && primeFloorActive(h)) t = fl; /* 項目272：実績フロア（ピーク＋1.3年まで） */
+  if(fl > t && primeFloorActive(h)) t = fl; /* 項目272：実績フロア（ピーク＋1.0年まで。項目277） */
   return t;
 }
 function autoGenGradedOk(h, race){
@@ -4372,6 +4525,10 @@ function overseasTripsThisYear(h){ return h.tripsYear === S.year ? (h.trips || 0
    259由来の解除経路はオーナーの想定に無かったため廃止）。凍結した馬が自動で
    戻ることはなく、手動で出して好走すれば減点でラインを割ることはある。
    手動登録・ローテーション指定は対象外 */
+/* 項目278：状態・疲労・調子の連動。疲労の付き方（格で差）と、疲労が決める状態の実効上限 */
+function raceFatigueBase(race){ const lv = raceLevelOf(race.grade); return lv >= 10 ? irnd(46,64) : lv >= 4 ? irnd(38,54) : irnd(30,44); }
+function condCapOf(h){ return 100 - Math.round((h.fatigue || 0) * 0.6); } /* 疲労76→上限54。状態はこの上限を超えて上がらず、上にある間は週−6ずつ寄る */
+/* 項目281（菊花賞を走った3歳馬はJCと有馬の両方には自動で入らない）は、項目283の規制グループに吸収されて廃止（283自体は項目284に置換） */
 function ovFinishPoints(finish){
   if(finish == null) return 2; /* 競走中止は大敗扱い（項目259の旧判定と同じ） */
   if(finish >= 10) return 2;
@@ -4478,11 +4635,45 @@ function derbyPolicyOk(h){ /* 下げ資格が効くのは方針が普通以上�
   const t = EXP_TIERS.includes(h.expPolicy) ? h.expPolicy : (EXP_TIERS.includes(S.autoOverseasPolicy) ? S.autoOverseasPolicy : "消極的");
   return expTierRank(t) >= expTierRank("普通");
 }
-function derbyYusoOk(h){ /* 項目264：輸送○の馬だけをダービーロードの自動対象にする。確定していれば実値、未確定ならスタッフ予想○でも可（オーナー判断：予想込みでよい） */
+function yusoOkAuto(h){ /* 輸送○（予想込み）の判定：確定していれば実値、未確定ならスタッフ予想○でも可（オーナー判断：予想込みでよい） */
   ensureAffinities(h);
   const a = h.aff; if(!a) return false;
   if(a.known && a.known.yuso) return !!a.yuso;
   return !!(a.pred && a.pred.yuso === "○");
+}
+function derbyYusoOk(h){ return yusoOkAuto(h); } /* 項目264：輸送○の馬だけをダービーロードの自動対象にする */
+/* 項目282：凱旋門賞への自動遠征は、3歳馬は輸送○（予想込み）が必須。ダービー→凱旋門の率（8/10）を適性で絞る */
+function arcAutoBlocked(h, race){
+  return race.name === "アルクドゥトリオンフ賞（凱旋門賞）" && ageOf(h) === 3 && !yusoOkAuto(h);
+}
+/* 項目286：菊花→JC凍結（オーナー決定 2026-11-29）。菊花賞を走った3歳は、その年のジャパンCに
+   自動で入らない（菊花組の2戦目は有馬・香港へ流れる）。手動・ローテーション指定は対象外 */
+function kikukaJcBlocked(h, race){
+  if(race.name !== "ジャパンC" || ageOf(h) !== 3) return false;
+  const yr = S.year + "年";
+  return (h.results || []).some(r => r.race === "菊花賞" && (r.when || "").startsWith(yr));
+}
+/* 項目284：出走規制グループ（3歳・秋）。グループは期間の括りで、3グループは相互に接続（1-2/2-3/1-3）
+   しているため全体が1つの規制域になる。3歳馬は域内への自動出走が年2戦まで（出走歴＋先行登録で数える）。
+   牝馬ローテ（秋華賞→エリ女→有馬）も同じく2戦で止まる（オーナー了承 2026-11-29）。
+   項目283（4レース集合）はこのグループ形に置換され、項目281（菊花→JC・有馬）ごと吸収された。
+   項目287（2026-11-29）：海外の割り当て——凱旋門賞・BC（3歳以上の9レース）はグループ1、
+   香港国際4レース（12月第2週）はグループ3。香港ゴールドカップ（2月）は秋の域の対象外 */
+const AUTUMN_GROUPS = [
+  ["秋華賞", "菊花賞", "天皇賞（秋）", "アルクドゥトリオンフ賞（凱旋門賞）", "ブリーダーズカップクラシック", "ブリーダーズカップターフ", "ブリーダーズカップマイル", "ブリーダーズカップスプリント", "ブリーダーズカップダートマイル", "ブリーダーズカップディスタフ", "ブリーダーズカップフィリーアンドメアターフ", "ブリーダーズカップフィリーアンドメアスプリント", "ブリーダーズカップターフスプリント"],
+  ["エリザベス女王杯", "ジャパンC", "マイルチャンピオンシップ"],
+  ["有馬記念", "香港カップ", "香港マイル", "香港ヴァーズ", "香港スプリント"],
+];
+const AUTUMN_ZONE = AUTUMN_GROUPS.flat();
+function autumnGroup1Count(h){
+  const yr = S.year + "年";
+  let n = 0;
+  for(const r of (h.results || [])) if(AUTUMN_ZONE.includes(r.race) && (r.when || "").startsWith(yr)) n++;
+  for(const e of Object.values(h.entries || {})) if(AUTUMN_ZONE.includes(e.name)) n++;
+  return n;
+}
+function autumnGroup1Blocked(h, race){
+  return AUTUMN_ZONE.includes(race.name) && autumnGroup1Count(h) >= 2;
 }
 function derbyOvOk(h){ /* 項目267：海外適性○（確定値があればそれ、無ければスタッフ予想○で可。輸送と同じ作法） */
   const a = ensureAffinities(h);
@@ -4611,6 +4802,10 @@ function autoEntryPass(){
         if(legPend && a < legPend.abs && a >= legPend.abs - 5 && raceKeyOf(a, race) !== raceKeyOf(legPend.abs, legPend.race) && !crownRouteOf(legPend.race).legs.includes(race.name) && !(race.labels || []).includes("トライアル：" + legPend.race.name)) continue; /* v6.5：脚の直前5週は路線外を足さない（脚のトライアルは可）。v6.5.1：同じ路線の他の脚は路線内なので対象外（有馬指定でジャパンCが止まっていた） */
         if(derbyPend && DERBY_ROAD_LEVEL[race.name] == null && a < derbyPend.abs && a >= derbyPend.abs - 2) continue; /* 項目265：優先組はダービーの直前2週に他のレースを入れない（出走間隔の関門でダービーが閉ざされるのを防ぐ） */
         if(race.sector !== "overseas" && returnGapBlocked(h, race, a)) continue; /* 項目271：帰国後の空白（海外から5週空けないと国内を入れない。同距離G1で4週のときだけ例外） */
+        if(isG1ClassRace(race) && h.condition < 70) continue; /* 項目278：G1級の自動登録は状態70以上（万全でない馬を大レースに自動では入れない）。手動・ローテーション指定は対象外 */
+        if(ageOf(h) === 3 && autumnGroup1Blocked(h, race)) continue; /* 項目284：出走規制グループ（秋・全接続＝1域）は3歳の自動出走が年2戦まで */
+        if(kikukaJcBlocked(h, race)) continue; /* 項目286：菊花賞を走った3歳はその年のジャパンCに自動で入らない */
+        if(arcAutoBlocked(h, race)) continue; /* 項目282：凱旋門賞への自動遠征は3歳・輸送○（予想込み）が必須 */
         let eligReason = eligibility(h, race, a);              /* 関門は手動と完全同一（v5.6：その開催の抽選当選も見る） */
         if(eligReason && eligReason.startsWith("賞金不足") && rollLineLottery(h, race, a)) eligReason = eligibility(h, race, a); /* v5.6：ライン未達なら開催1回限りの抽選 */
         if(eligReason) continue;
@@ -5566,7 +5761,7 @@ function bindAutoEntryControls(){
 /* v6.3：出走タブの馬ピッカー用。「出走できる馬」＝故障しておらず、今週まだ登録していない馬 */
 function entryHorseReady(h){ return !h.injury && !(h.entries && h.entries[S.abs]); }
 function entryClassRank(h){
-  if(h.wins >= 4 || gradedWinList(h).length) return 5;
+  if(h.wins >= 4 || gradedWinCount(h)) return 5;
   if(h.wins >= 1) return 1 + h.wins;
   return (h.results && h.results.length) ? 1 : 0;
 }
@@ -6172,7 +6367,7 @@ function sireProgenyOf(name){
     if((h.results ? h.results.length : 0) + (h.preStarts || 0) > 0) a.runners++;
     if((h.wins || 0) > 0) a.winners++;
     a.wins += h.wins || 0; a.earnings += h.earnings || 0;
-    if(gradedWinList(h).length) a.gradedWinners++;
+    if(gradedWinCount(h)) a.gradedWinners++;
     if(g1WinCount(h)) a.g1Winners++;
     a.top.push(h);
   }
@@ -6218,7 +6413,7 @@ function repProgeny(h){
 function progenyAggOf(h){
   const a = { foals: 0, runners: 0, winners: 0, wins: 0, earnings: 0, gradedWinners: 0, g1Winners: 0 };
   const add = (starts, wins, earnings, graded, g1) => { a.foals++; if(starts > 0) a.runners++; if(wins > 0) a.winners++; a.wins += wins; a.earnings += earnings; if(graded) a.gradedWinners++; if(g1) a.g1Winners++; };
-  for(const k of progenyOf(h)) add((k.results ? k.results.length : 0) + (k.preStarts || 0), k.wins || 0, k.earnings || 0, gradedWinList(k).length > 0, g1WinCount(k) > 0);
+  for(const k of progenyOf(h)) add((k.results ? k.results.length : 0) + (k.preStarts || 0), k.wins || 0, k.earnings || 0, gradedWinCount(k) > 0, g1WinCount(k) > 0);
   for(const sd of (S.soldHorses || [])){
     const mine = h.sex === "牝" ? (sd.damId != null && sd.damId === h.id) : sd.sire === h.name;
     if(mine) add(sd.starts || 0, sd.wins || 0, sd.earnings || 0, false, false);
@@ -6471,6 +6666,7 @@ function retiredListHtml(){
   const repCell = parent => { const rp = repProgeny(parent); return rp ? "<span class='horse-link' data-horse='" + rp.id + "'>" + rp.name + "</span>（" + man(rp.earnings || 0) + (hasDerbyWin(rp) ? "・ダービー馬" : "") + "）" : "―"; }; /* v6.8 */
   const rows = [];
   for(const h of live){
+    if(h.reduced){ rows.push("<tr><td><span class='horse-link' data-horse='" + h.id + "'>" + h.name + "</span></td><td></td><td></td><td>" + man(h.earnings || 0) + "</td><td>―</td><td>記録のみ（詳細は閉鎖）</td></tr>"); continue; } /* 項目291：削減済みは名前と生涯賞金だけ */
     const notes = [];
     if(h.status==="sold"){ notes.push("売却（"+h.soldYear+"年・"+man(h.soldPrice||0)+"）"); if(isHof(h)) notes.unshift("🏆殿堂"); }
     else if(h.status==="retired"){ notes.push("繁殖引退"); if(h.origin==="購入") notes.push("購入馬"); notes.push("ランク"+mareRankOf(h)); }
@@ -6512,7 +6708,7 @@ function viewManual(){
   h += sec("🐎 レースと出走登録",
     "レースは中央（JRA）・地方（Jpn重賞のみ）・海外（G1〜G3）があります。出走登録は3週先まで先行登録できます。<br>・未勝利の馬は新馬・未勝利戦だけに出られます<br>・海外の重賞に出るには、国内の重賞かリステッドで勝つか3着以内に入る必要があります<br>・クラスは勝ち数で上がり、4勝以上か重賞勝ちでオープン入りです<br>・レースでは毎回、故障の判定があります。基礎の確率は疲労で大きく変わり（30以下で0.4%、65で2.5%、85で15%、95超で28%）、調子が悪い（40以下）と1.5倍、斤量が重いと少し上がります。インブリードの濃い馬は疲労が低くても故障しやすく、最も濃い配合では1戦ごとに+8%されます。故障には名前があり（軽症：球節炎・蹄挫傷・フレグモーネ・鼻出血／重症：屈腱炎・骨折・蹄葉炎・繋靭帯炎）、名前ごとに休養期間と能力への影響が違います。故障歴は馬のページに残ります<br>・輸送でも疲労します。遠くの競馬場ほど大きく、2歳馬は1.5倍です<br>・カレンダータブでは、過去に勝ったことのある重賞に「🏆制覇」の印が付きます（勝ち数と、最近勝った年・馬名も表示）。まだ勝っていない重賞探しに使えます<br>・馬の選択は、名前検索と絞り込み（⭐お気に入り／登録済みの馬だけ／出走できる馬だけ）と並び替え（年齢順・クラス順・名前順）ができます。⭐はお気に入りの印で、馬ごとに付け外しできます<br>・三冠路線（クラシック三冠・牝馬三冠・秋古馬三冠・ダート三冠・春古馬三冠）は、脚を勝つと残りの脚に優先候補が付き、その直前は路線外のレースを自動で足さなくなります<br>・3歳の牝馬は自動出走では牝馬限定戦に寄せて使います。オークス（2400m）に出られる牝馬は自動ではNHKマイルCに入らず、NHKマイルCに出た牝馬がその年にオークスへ回るローテも組みません。日本ダービーは、3歳で牡馬混合戦に勝ったことのある馬だけが進めます（手動登録とプレイヤーの指定はいつも通り出走できます）。4歳以上の牝馬は牝馬限定戦の路線を優先し、G1を勝った馬やトップレベルの馬は牡馬路線にも挑戦します<br>・3歳馬は自動出走では宝塚記念を使わず、自動指定でも避けます（手動登録とプレイヤーの指定では出走できます）<br>・JBC（クラシック／スプリント／レディスクラシック）とブリーダーズカップは開催地が毎年持ち回りになります（JBC2歳優駿は門別固定）<br>・G1級のレースを走った馬は8週間「休養」になり、その間は自動出走・自動指定がG1以外のレースを拾いません（手動登録とプレイヤーの指定はいつも通り出走できます）<br>・自動出走・自動指定では、見込み斤量が基準より3kg以上重くなるレース（ハンデ・別定）には入らない<br>・国内の平地レースには勝ち時計が付き、成績欄で上がり3Fも見られます。上がりは脚質と末脚の強さで決まります<br>・コースレコード（競馬場×馬場×距離）とレースレコード（レースごと）はカレンダータブの「⏱ レコード」で見られます。更新の履歴は牧場年表タブの一番下に残ります<br>・レースレコード（レースごとの歴代最速、対象は国内の名前付きレース）は勝ち時計で更新され、馬の戦歴ではレコードのタイムが赤字＋Rで表示され、寸評にも残ります<br>・名馬列伝タブでは、G1級5勝以上かつ生涯賞金10億円以上の名馬の列伝が読めます。牧場初の重賞・G1勝ち馬は条件を問わず対象で、殿堂馬は馬のページから任意で追加もできます。列伝は現役を終えた時に自動で書かれ、繁殖・種牡馬を終えると産駒編が追記されます。馬のページではメモも書けます。一覧から除外すると列伝文は削除されます");
   h += sec("🐴 障害競走",
-    "平地とは別のキャリアとして、障害競走があります。舞台は中山・東京・京都・阪神・新潟・小倉・福島・中京で、障害未勝利（月に2〜3週だけ開催、週1〜2鞍）→ 障害オープン（年に20本ほど＋実名のOP特別）→ 障害重賞（J-GIII〜J-GI）の順に上がっていきます。<br>障害に出られるのは<b>距離適性の上限が3000m以上</b>の馬だけです（素質『稀代のジャンパー』の馬は例外で、距離適性に関係なく転向できます）。各馬には隠れた「障害適性」（○／−／✕）があり、相性欄にスタッフ予想が出て、障害を走ると確定します。障害ではスタミナと根性がものを言います。落馬・競走中止もあり、確率は適性で変わります（○1%／−3%／✕7%）。落馬した馬は半分の確率で故障します。<br>障害の賞金・勝ち数は平地と合算され、平地のクラスも上がります（平地の未勝利戦は、平地で勝っていなければ出られます）。J-GI（中山大障害・中山グランドジャンプ）はG1級として数え、殿堂入りの条件や制覇マークの対象になります。通常の自動出走は障害を対象にしませんが、馬ごとに「障害のみ出走」をONにした馬は障害レースだけを年4〜5戦（J-GI・J-GII中心）で自動出走します（この設定の馬は未勝利のまま4歳を迎えても引退しません。ONの間は平地のローテーション指定も、自動・手動を問わず登録されません）。それ以外の馬の障害出走は手動登録かローテーション指定で。<br>自動転向もあります。未勝利馬は4歳の年始に、障害に行ける適性（距離上限3000m以上。ジャンパー持ちは不問）があれば引退ではなく障害へ転向します。勝ち馬でも、4歳の7月に平地の直近3走が全部6着以下だと、適性のある馬は障害へ転向します。");
+    "平地とは別のキャリアとして、障害競走があります。舞台は中山・東京・京都・阪神・新潟・小倉・福島・中京で、障害未勝利（月に2〜3週だけ開催、週1〜2鞍）→ 障害オープン（年に20本ほど＋実名のOP特別）→ 障害重賞（J-GIII〜J-GI）の順に上がっていきます。<br>障害に出られるのは<b>距離適性の上限が3000m以上</b>の馬だけです（素質『稀代のジャンパー』の馬は例外で、距離適性に関係なく転向できます）。各馬には隠れた「障害適性」（○／−／✕）があり、相性欄にスタッフ予想が出て、障害を走ると確定します。障害ではスタミナと根性がものを言います。落馬・競走中止もあり、確率は適性で変わります（○1%／−3%／✕7%）。落馬した馬は半分の確率で故障します。<br>障害の賞金・勝ち数は平地と合算され、平地のクラスも上がります（平地の未勝利戦は、平地で勝っていなければ出られます）。J-GI（中山大障害・中山グランドジャンプ）はG1級として数え、殿堂入りの条件や制覇マークの対象になります。通常の自動出走は障害を対象にしませんが、馬ごとに「障害のみ出走」をONにした馬は障害レースだけを年4〜5戦（J-GI・J-GII中心）で自動出走します（この設定の馬は未勝利のまま4歳を迎えても引退しません。ONの間は平地のローテーション指定も、自動・手動を問わず登録されません）。それ以外の馬の障害出走は手動登録かローテーション指定で。<br>自動転向もあります。未勝利馬は4歳の年始に、障害に行ける適性（距離上限3000m以上。ジャンパー持ちは不問）があれば引退ではなく障害へ転向します。勝ち馬でも、4歳の7月に平地の直近3走が全部6着以下だと、適性のある馬は障害へ転向します（G1を勝った馬は転向しません）。");
   h += sec("💰 国内G1の出走ライン",
     "国内のG1（2歳G1と障害G1を除く）には「出走ライン」があります。本物の収得賞金の仕組みを読み替えたもので、各馬の「出走ライン賞金」＝全戦績の本賞金×0.5＋直近1年の分×0.5上乗せ＋直近2年のG1級の分×0.5上乗せ、で測ります。通算ではなく近況で「今の格」を表す数字で、馬のページの成績欄に表示されます。ラインは古馬G1が1億円、3歳限定G1（クラシックなど）が1,000万円。届かない馬は手動・自動・ローテーションのどれでも登録できず、理由は「賞金不足」と表示されます（ローテーション指定が見送られた場合は通知でも知らされます）。ライン未達の馬はG2・G3などの前哨戦で稼ぐのが仕事になり、ラインを超えた実績馬はG1へ直行する、という本物に近い振る舞いになります。海外のG1にはラインはなく、従来どおり国内重賞での勝利か3着以内が関門です。ラインに届かない馬にも、その開催1回限りの「抽選」があります（当選率20%）。当選すると通知が出て、その開催に限り出走できます。外れた開催には再挑戦できません。手動登録では出走登録タブの「🎲 抽選に申し込む」ボタンから、自動出走とローテーションでは登録判定のときに自動で抽選します。");
   h += sec("✈️ 海外遠征の行きやすさと欧州適性",
@@ -6526,9 +6722,9 @@ function viewManual(){
   h += sec("🏇 騎手",
     "騎手には実在の騎手をモデルにした26人がいて（名前は架空）、歳を取り、50歳で引退します。引退すると、同苗字の二世か新人の騎手がデビューします。よく乗せる騎手は騎乗経験を積んで少しずつレベルが上がります（最大Lv5）。上がり方には個人差があり、若いうちに伸びるタイプ、晩年に伸びるタイプ、上限が低めのタイプがいます。レベルと、その馬の主戦騎手かどうかが、わずかに着差を後押しします。<br>各馬に一番多く乗った騎手が主戦です。馬のページと出走登録画面で騎手を指定でき、指定した騎手は自動出走でも優先して乗ります。騎手タブで現役騎手の成績が見られます。");
   h += sec("🏁 引退と種牡馬入り",
-    "引退の目安は成長型で違います（早熟は3歳の秋ごろ、普通は6歳前後、晩成は7歳以降）。10歳のシーズン終了が全馬の上限です。自動引退がONのときは毎月判定され、目安に達した馬はシーズン途中でも引退します（手動の場合は年末に確認します）。G1を勝った馬は、衰えが見えたら通常の目安より早く引退します（5勝以上の馬はさらに早めです）。<br>競走寿命の目安は、診療所を建設すると馬ページに「○歳の○ごろ」と表示され、目安が今年に来る馬は年始に通知されます。診療所を建設するとこの仕組み全体（見立て表示・年始通知・寿命引退）が動き始めます。自動引退がONの場合、目安に達した時点で前年まで好成績（1勝以上、または重賞で3着以内）だった馬は、好成績のまま引退します。4歳になって未勝利の馬は年末に引退します。<br>牡馬は引退時に、どの馬でも「種牡馬入り／売却／そのまま残す」から選べます（自動引退の場合は、重賞勝ちか生涯賞金1億円以上の馬だけが種牡馬入りします）。牝馬は繁殖入り（頭数上限内）か売却です。殿堂入り級の実績馬（生涯賞金10億円以上・G1級5勝以上・ダービー馬など）は自動引退・自動淘汰では売却されず、牡馬は牧場に残り、牝馬は枠が一杯なら殿堂級でない繁殖牝馬と入れ替わります。売却された馬も、引退時の成績が残っていて殿堂の条件を満たせば殿堂に載ります。殿堂入りの条件を満たした馬は、売却してもデータがそのまま残るので通常の詳細ページが開けます（それ以外の売却馬は、一覧の名前から売却時の記録が開けます）。引退売却の価格には、能力に加えて生涯賞金の5%が実績として上乗せされます。引退した馬は「牧場年表」タブの引退馬リストに残ります。<br>引退から50年が経つと、その馬の詳細ページは閉じられます（記録データ自体は残ります）。殿堂馬の詳細は無期限で残ります。");
+    "引退の目安は成長型で違います（早熟は3歳の秋ごろ、普通は6歳前後、晩成は7歳以降）。10歳のシーズン終了が全馬の上限です。自動引退がONのときは毎月判定され、目安に達した馬はシーズン途中でも引退します（手動の場合は年末に確認します）。G1を勝った馬は、衰えが見えたら通常の目安より早く引退します（5勝以上の馬はさらに早めです）。<br>競走寿命の目安は、診療所を建設すると馬ページに「○歳の○ごろ」と表示され、目安が今年に来る馬は年始に通知されます。診療所を建設するとこの仕組み全体（見立て表示・年始通知・寿命引退）が動き始めます。自動引退がONの場合、目安に達した時点で前年まで好成績（1勝以上、または重賞で3着以内）だった馬は、好成績のまま引退します。4歳になって未勝利の馬は年末に引退します。<br>牡馬は引退時に、どの馬でも「種牡馬入り／売却／そのまま残す」から選べます（自動引退の場合は、重賞勝ちか生涯賞金1億円以上の馬だけが種牡馬入りします）。牝馬は繁殖入り（頭数上限内）か売却です。殿堂入り級の実績馬（生涯賞金10億円以上・G1級5勝以上・ダービー馬・三冠馬など）は自動引退・自動淘汰では売却されず、牡馬は牧場に残り、牝馬は枠が一杯なら殿堂級でない繁殖牝馬と入れ替わります。売却された馬も、引退時の成績が残っていて殿堂の条件を満たせば殿堂に載ります。殿堂入りの条件を満たした馬は、売却してもデータがそのまま残るので通常の詳細ページが開けます（それ以外の売却馬は、一覧の名前から売却時の記録が開けます）。引退売却の価格には、能力に加えて生涯賞金の5%が実績として上乗せされます。引退した馬は「牧場年表」タブの引退馬リストに残ります。<br>引退から50年が経つと、その馬の詳細ページは閉じられ、データは名前と生涯賞金だけが残ります（牝系のつながりがある繁殖牝馬は、血統のリンクも残ります）。殿堂馬・列伝馬・牧場記録の保持者は、詳細もデータも無期限で残ります。");
   h += sec("🏆 殿堂入り",
-    "殿堂入りは、引退済みで <b>生涯賞金10億円以上</b>、または <b>G1（JpnI・海外G1含む）5勝以上</b> のどちらかを満たした馬です。牧場で初めて重賞を勝った馬と初めてG1を勝った馬は、条件にかかわらず殿堂入りします。<b>日本ダービーを勝った馬は、初制覇でなくても全員が称号「牧場の優駿」を得て殿堂入りします</b>。年表タブに殿堂馬が並びます。条件を満たさなくても、引退した馬のページや年末の引退確認から任意で殿堂入りさせることもできます（取り消しも可能で、任意の殿堂馬は詳細も無期限で残ります）。");
+    "殿堂入りは、引退済みで <b>生涯賞金10億円以上</b>、または <b>G1（JpnI・海外G1含む）5勝以上</b> のどちらかを満たした馬です。牧場で初めて重賞を勝った馬と初めてG1を勝った馬は、条件にかかわらず殿堂入りします。<b>日本ダービーを勝った馬は、初制覇でなくても全員が称号「牧場の優駿」を得て殿堂入りします</b>。<b>三冠（クラシック・牝馬・ダート・春古馬・秋古馬のいずれか）を達成した馬も、称号「三冠王」を得て殿堂入りします</b>。年表タブに殿堂馬が並びます。条件を満たさなくても、引退した馬のページや年末の引退確認から任意で殿堂入りさせることもできます（取り消しも可能で、任意の殿堂馬は詳細も無期限で残ります）。殿堂の下には「牧場記録」があり、賞金王・最多勝・G1級最多勝・最多出走・最多連勝・1走の最高賞金・最高齢勝利・障害最多勝の歴代記録が残ります。");
   h += sec("🌙 まったりモード",
     "週がタイマーで自動的に進む観賞モードです。速度は4段階（ゆっくり10秒／ふつう4秒／はやい1.5秒／かなり早い0.5秒、1週あたり）。自動の仕組みは9種類（出走／引退／種付け／売却（間引き）／調教／ローテーション／贈呈の受け取り／売却（超過分）／購入）あり、個別にON/OFFできます。オート調教は、苦手な馬場がある馬にはその馬場のメニューを、無い馬には坂路を付けます。期間指定のスキップ中も、まったりの設定に沿って自動処理が働きます。まったり設定の「何年まで回す」に年を入れておくと、その年の年初で自動的に止まります（止まると設定は解除されます）。");
   h += sec("🌟 素質馬（二つ名）",
@@ -6581,7 +6777,7 @@ function viewChron(){
       const yrs = h.results.map(r=>parseInt(r.when,10)).filter(y=>!isNaN(y));
       const span = yrs.length ? Math.min(...yrs)+"〜"+Math.max(...yrs)+"年" : "";
       const now = h.status==="sold" ? "売却（"+(h.soldYear||"")+"年）" : h.status==="broodmare" ? "繁殖牝馬" : h.status==="stallion" ? "種牡馬" : "引退";
-      return { e: h.earnings || 0, row: "<tr><td><span class='horse-link' data-horse='"+h.id+"'>"+h.name+"</span><br><span class='sub'>父 "+(h.sire||"―")+"</span>" + legendBadgeHtml(h) + titleBadgeHtml(h) + talentBadgeHtml(h) + (h.hofManual && !hofEligible(h) && !h.hofLegend ? " <span class='sub'>（任意）</span>" : "") + "</td><td>"+h.sex+"</td><td>"+span+"</td><td>"+(h.results.length+(h.preStarts||0))+"戦"+h.wins+"勝</td><td>"+man(h.earnings)+"</td><td>"+(best?best.r.race+"（"+best.r.grade+"）":"―")+"</td><td>"+now+"</td></tr>" };
+      return { e: h.earnings || 0, row: "<tr><td><span class='horse-link' data-horse='"+h.id+"'>"+h.name+"</span><br><span class='sub'>父 "+(h.sire||"―")+"</span>" + legendBadgeHtml(h) + titleBadgeHtml(h) + talentBadgeHtml(h) + (h.hofManual && !hofEligible(h) && !h.hofLegend ? " <span class='sub'>（任意）</span>" : "") + "</td><td>"+h.sex+"</td><td>"+span+"</td><td>"+(h.results.length+(h.preStarts||0))+"戦"+(h.wins||0)+"勝</td><td>"+man(h.earnings)+"</td><td>"+(best?best.r.race+"（"+best.r.grade+"）":"―")+"</td><td>"+now+"</td></tr>" };
     });
     const soldRowArr = soldHofList.map(s => ({ e: s.earnings || 0, row: "<tr><td><span class='horse-link' data-sold-horse='" + s.id + "'>" + s.name + "</span><br><span class='sub'>父 " + (s.sire || "―") + " ／ 母 " + (s.dam || "―") + "</span>" + (s.legend ? " <span class='sub'>牧場初の制覇馬</span>" : "") + (s.derbyWin ? " 👑牧場の優駿" : "") + "</td><td>" + s.sex + "</td><td>" + (s.y1 ? s.y1 + "〜" + s.y2 + "年" : "―") + "</td><td>" + (s.starts || 0) + "戦" + (s.wins || 0) + "勝</td><td>" + man(s.earnings || 0) + "</td><td>" + (s.repWin || "―") + "</td><td>売却（" + s.year + "年）</td></tr>" }));
     const rows = liveRowArr.concat(soldRowArr).sort((a, b) => b.e - a.e).map(x => x.row).join("");
@@ -6590,15 +6786,23 @@ function viewChron(){
     html += "<div class='sub'>まだ殿堂入りした馬はいません。GI・JpnI・海外G1を勝ち、かつ生涯5億円以上を稼いだ馬が現役を終えると、ここに残ります。</div>";
   }
   html += "</details>";
+  /* 項目292：牧場記録（歴代8項目） */
+  const recs = farmRecords();
+  html += "<details data-records-fold style='margin-top:16px;'><summary style='cursor:pointer;font-size:16px;font-weight:bold;'>📖 牧場記録（" + recs.length + "項目）</summary>";
+  if(recs.length){
+    const recRow = r => {
+      const link = r.sold ? "<span class='horse-link' data-sold-horse='" + r.h.id + "'>" + r.h.name + "</span>" : "<span class='horse-link' data-horse='" + r.h.id + "'>" + r.h.name + "</span>";
+      const meta = r.h.birthYear ? "<br><span class='sub'>" + r.h.birthYear + "年生・" + (r.h.sex || "") + "</span>" : "";
+      return "<tr><td>" + r.label + "</td><td>" + link + meta + "</td><td>" + r.disp + (r.sub ? "<br><span class='sub'>" + r.sub + "</span>" : "") + "</td></tr>";
+    };
+    html += "<table><tr><th>記録</th><th>保持者</th><th>記録値</th></tr>" + recs.map(recRow).join("") + "</table>";
+  } else {
+    html += "<div class='sub'>まだ記録はありません。</div>";
+  }
+  html += "</details>";
   html += retiredListHtml();
   /* ===== 年ごとのまとめ ===== */
-  const byYear = {};
-  for(const h of S.horses) for(const r of h.results){
-    const y = parseInt(r.when,10); if(isNaN(y)) continue;
-    const a = byYear[y] || (byYear[y] = { starts:0, wins:0, prize:0, perHorse:{} });
-    a.starts++; if(r.finish===1) a.wins++; a.prize += r.prize||0;
-    a.perHorse[h.name] = (a.perHorse[h.name]||0) + (r.prize||0);
-  }
+  const byYear = yearStatsIndex(); /* 項目293：保存した年別集計から作る（削減された引退馬の分も残る） */
   const births = S.statsBirths || {};
   const yrows = [];
   for(let y=2026; y<=S.year; y++){
@@ -7463,7 +7667,7 @@ function femaleLines(){
        G1勝ち馬はその2倍。1頭は1回だけ計上し、G1勝ち馬は重賞勝ち馬として重ねて数えない */
     let points = 0;
     for(const h of descendants){
-      if(!gradedWinList(h).length) continue;
+      if(!gradedWinCount(h)) continue;
       const d = depthOf.get(h.id) || 1;
       const base = d<=1 ? 1 : (d===2 ? 2 : 3);
       points += hasG1Win(h) ? base * 2 : base;
@@ -7472,7 +7676,7 @@ function femaleLines(){
     return { founder: f, name: f.name+"系", directKids: myKids.filter(isReal), directKidsAll: myKids, descendants,
       descAll: descendants.length + ghostDesc, depthOf,
       members, memberIds: new Set(members.map(h=>h.id)), g1Winners: members.filter(h=>hasG1Win(h)),
-      gradedWinners: members.filter(h=>gradedWinList(h).length>0), points };
+      gradedWinners: members.filter(h=>gradedWinCount(h)>0), points };
   });
   _linesCache = { key: ck, val: lines };
   return lines;
@@ -7494,7 +7698,7 @@ function lineCandidate(L){ return (L.directKidsAll || L.directKids).length>=5 &&
    変遷した後、「世代別に変える（飛びOK）」との指示で、連続を問わず3世代に確定】 */
 function lineWinGens(L){
   const winDepths = new Set();
-  for(const h of L.descendants){ if(gradedWinList(h).length) winDepths.add(L.depthOf.get(h.id) || 1); }
+  for(const h of L.descendants){ if(gradedWinCount(h)) winDepths.add(L.depthOf.get(h.id) || 1); }
   return winDepths.size;
 }
 function lineStateOf(id){
@@ -7509,7 +7713,7 @@ function lineSnapshot(L){
   for(const h of mares.concat(active)){ const d = h.id===L.founder.id ? 0 : (L.depthOf.get(h.id) || 0); gens.add(d); }
   const recent = L.descendants.filter(h=>S.year - h.birthYear <= 25);
   const recentG1 = recent.filter(h=>hasG1Win(h)).length;
-  const recentGraded = recent.filter(h=>gradedWinList(h).length>0).length;
+  const recentGraded = recent.filter(h=>gradedWinCount(h)>0).length;
   /* 項目254：%系（繁殖シェア15%・現役シェア10%）は廃止。mares/active の頭数は衰退判定用に残す */
   const ok = gens.size >= 3 && recentG1 >= 1 && recentGraded >= 2;
   return { ok, mares: mares.length, active: active.length, gens: gens.size, recentG1, recentGraded };
@@ -7904,12 +8108,14 @@ function autoRetireHorse(h){
    最長で丸1シーズン近く衰えたまま走り続けていた。手動プレイは従来どおり年末確認のまま */
 /* v7.9.1（オーナー設計 2026-11-24）：4歳7月の障害転向判定。勝ち馬でも、平地の直近3走が全部6着以下
    （クラスが上がって掲示板以下を繰り返している）なら、障害に行ける馬は自動で障害転向する。
-   ジャンパー持ちと普通の長距離馬で扱いは同じ（canJump が条件）。未勝利馬は年始の判定で処理済み */
+   ジャンパー持ちと普通の長距離馬で扱いは同じ（canJump が条件）。未勝利馬は年始の判定で処理済み。
+   項目288：G1勝ち馬は対象外 */
 function jumpRouteCheck(){
   if(S.month !== 7) return;
   for(const h of S.horses){
     if(h.status !== "racehorse" || h.retired || h.jumpAuto || !canJump(h)) continue;
     if(ageOf(h) !== 4) continue;
+    if(g1WinCount(h) > 0) continue; /* 項目288：G1勝ち馬は自動転向の対象外（オーナー決定 2026-11-29。エリ女勝ちのモモアストラが転向した件から） */
     const flat = (h.results || []).filter(r => r.surface !== "障害");
     if(!flat.some(r => r.finish === 1)) continue;
     const last3 = flat.slice(-3);
@@ -8068,11 +8274,18 @@ function retireQueueAct(h, act){
 }
 function openHorse(id){
   const h = S.horses.find(x=>x.id===id); if(!h) return;
-  if(detailClosed(h)){
+  if(detailClosed(h) || h.reduced){ /* 項目291：削減済みの馬も同じ要約表示（データは名前・生涯賞金のみ） */
+    const sub = h.reduced
+      ? "<p class='sub'>生涯賞金 " + man(h.earnings || 0) + "</p>"
+      : "<p class='sub'>" + (h.birthYear || "") + "年生まれ・" + h.sex + "・父 " + (h.sire || "－") + "・母 " + (h.dam || "－") + "／通算 " + (h.results ? h.results.filter(r => r.finish === 1).length : 0) + "勝・生涯賞金 " + man(h.earnings || 0) + "</p>";
+    const note = h.reduced
+      ? "<p>この馬は引退から50年以上が経過したため、データは名前と生涯賞金だけが残されています。殿堂馬・列伝馬・牧場記録の保持者は無期限で残ります。</p>"
+      : "<p>この馬は引退から50年以上が経過したため、詳細ページは閉じられています。殿堂馬・列伝馬・牧場記録の保持者は無期限で残ります。</p>";
+    const btn = h.reduced
+      ? "<p><button id='hofManualBtn'>🏆 任意で殿堂入りさせる</button></p>"
+      : "<p><button id='hofManualBtn'>🏆 任意で殿堂入りさせる（詳細も無期限で残ります）</button></p>";
     $("#horseModalBox").innerHTML = "<div class='flex' style='justify-content:space-between;'><h2 style='margin:0;'>" + h.name + legendBadgeHtml(h) + titleBadgeHtml(h) + talentBadgeHtml(h) + "</h2><button onclick='document.querySelector(\"#horseModal\").style.display=\"none\"'>閉じる</button></div>"
-      + "<p class='sub'>" + (h.birthYear || "") + "年生まれ・" + h.sex + "・父 " + (h.sire || "－") + "・母 " + (h.dam || "－") + "／通算 " + (h.results ? h.results.filter(r => r.finish === 1).length : 0) + "勝・生涯賞金 " + man(h.earnings || 0) + "</p>"
-      + "<p>この馬は引退から50年以上が経過したため、詳細な記録は閉じられています（記録データ自体は残っており、血統や牝系の集計には使われます）。殿堂馬の詳細は無期限で残ります。</p>"
-      + "<p><button id='hofManualBtn'>🏆 任意で殿堂入りさせる（詳細も無期限で残ります）</button></p>";
+      + sub + note + btn;
     const hb0 = $("#hofManualBtn"); if(hb0) hb0.onclick = () => { toggleHofManual(h); openHorse(h.id); render(); };
     $("#horseModal").style.display = "block";
     return;
@@ -8211,7 +8424,7 @@ function openHorse(id){
   wrapTables($("#horseModalBox"));
   $("#horseModal").style.display = "block";
   bindHorses();
-  const ps = $("#policySel"); if(ps) ps.onchange = () => { h.policy = ps.value; h.trainManual = true; h.trainAuto = false; save(); }; /* v3.1：手動設定した馬は自動調教の対象外にする */
+  const ps = $("#policySel"); if(ps) ps.onchange = () => { h.policy = ps.value; h.trainManual = true; h.trainAuto = false; h.restAuto = false; save(); }; /* v3.1：手動設定した馬は自動調教の対象外にする／項目279：自動休養の印も落とす */
   const ys = $("#aptYearlingSel"); if(ys) ys.onchange = () => { if(ys.value){ h.policy = ys.value; h.trainManual = true; } else { h.policy = undefined; h.trainManual = false; } h.trainAuto = false; save(); }; /* v7.2：1歳馬の適正調教指定 */
   const rps = $("#retirePolicySel"); if(rps) rps.onchange = () => { h.retirePolicy = rps.value==="" ? null : rps.value; save(); };
   const aes = $("#autoEntrySel"); if(aes) aes.onchange = () => { h.autoEntry = aes.value==="on"; save(); };
@@ -8355,6 +8568,18 @@ $("#exportBtn").onclick = () => {
   setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
   topic("💾 セーブをファイルに書き出しました");
 };
+/* 項目280：テキスト書き出し（予備口）。ダウンロード（Blob＋a要素）が効かないアプリ内ブラウザ向けに、JSONをテキストで表示してコピーできるようにする */
+$("#exportTextBtn").onclick = () => {
+  const ta = $("#exportTextArea"); if(ta) ta.value = JSON.stringify(S);
+  const ov = $("#exportTextOverlay"); if(ov) ov.style.display = "flex";
+};
+{ const ec = $("#exportCopyBtn"); if(ec) ec.onclick = async () => {
+  const ta = $("#exportTextArea"); if(!ta) return;
+  ta.select();
+  try{ await navigator.clipboard.writeText(ta.value); topic("📋 セーブデータをコピーしました"); }
+  catch(e){ let ok = false; try{ ok = document.execCommand("copy"); }catch(e2){} topic(ok ? "📋 セーブデータをコピーしました" : "コピーできませんでした。長押しで全て選択してコピーしてください"); }
+};
+  const ecl = $("#exportCloseBtn"); if(ecl) ecl.onclick = () => { const ov = $("#exportTextOverlay"); if(ov) ov.style.display = "none"; }; }
 $("#importBtn").onclick = () => { const f = $("#importFile"); if(f) f.click(); };
 $("#importFile").onchange = (ev) => {
   const file = ev.target.files && ev.target.files[0];
@@ -8377,6 +8602,6 @@ $("#importFile").onchange = (ev) => {
 $("#horseModal").onclick = e => { if(e.target.id==="horseModal") e.target.style.display="none"; };
 boot();
 </script>
-<footer>競馬シミュレーター（趣味） v8.13</footer>
+<footer>競馬シミュレーター（趣味） v8.15</footer>
 </body>
 </html>
