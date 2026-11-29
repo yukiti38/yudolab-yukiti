@@ -4218,11 +4218,19 @@ function autoGradeTier(race){ const t = AUTO_TIER[race.grade]; return t != null 
    格下のレースを埋めない）。手動登録とローテーション指定には適用しない */
 const PRESTIGE = {"GI":0,"G1":0,"JpnI":0,"J-GI":0,"GII":1,"G2":1,"JpnII":1,"J-GII":1,"GIII":2,"G3":2,"JpnIII":2,"J-GIII":2,"L":3,"OP":4};
 function prestigeOf(grade){ const p = PRESTIGE[grade]; return p != null ? p : 5; } /* OP特別=4、それ以外（条件戦・新馬・未勝利等）=5 */
+/* 項目294：戦績だけから決まる値のメモ（自動出走の候補ごとに再計算していた）。
+   鍵は 馬id＋戦績の版数（_resVer：戦績が増えるたびに上がる）＋戦績行数。
+   戦績が変われば鍵も変わるので、古い値は自動で使われなくなる */
+const _memoGap = new Map(), _memoBw = new Map(), _memoTl = new Map();
+function _memoSet(map, key, v){ if(map.size > 5000) map.clear(); map.set(key, v); return v; }
 function bestWinPrestige(h){
-  let best = null;
+  const key = h.id + "|" + _resVer + "|" + (h.results ? h.results.length : 0) + "|" + (h.gradedWin ? 1 : 0);
+  let best = _memoBw.get(key);
+  if(best !== undefined) return best;
+  best = null;
   for(const r of (h.results || [])) if(r.finish === 1){ const p = prestigeOf(r.grade); if(best == null || p < best) best = p; }
   if(best == null && h.gradedWin) best = 2; /* 戦績行の無い重賞勝ち（デバッグ付与等）は G3 勝ち相当として扱う */
-  return best;
+  return _memoSet(_memoBw, key, best);
 }
 const LV_PRESTIGE_CAP = { 1: 5, 2: 4, 3: 4, 4: 3, 5: 2, 6: 2, 7: 1, 8: 1, 9: 0, 10: 0 }; /* 項目261：10段階→そのレベルの主戦場の prestige（G1級=0／G2級=1／G3級=2／L=3／OP級=4／条件=5） */ /* v7.1：レベル→地板の緩和上限 */
 function prestigeFloorOk(h, race){
@@ -4356,6 +4364,12 @@ function careerFloorLevel(h){
    期間を過ぎれば下限が外れてフォームどおりに落ちる（オーナーの「充実期なら止まる」設計） */
 function primeFloorActive(h){ return ageOf(h) - peakOf(h) <= 1.0; }
 function autoTargetLevel(h){
+  const key = h.id + "|" + _resVer + "|" + (h.results ? h.results.length : 0) + "|" + absWeek();
+  let v = _memoTl.get(key);
+  if(v !== undefined) return v;
+  return _memoSet(_memoTl, key, autoTargetLevelCalc(h));
+}
+function autoTargetLevelCalc(h){
   const form = autoFormLevel(h);
   let ab = autoAbilityLevel(h);
   if(ab > form){
@@ -4726,7 +4740,10 @@ function crownPlacedOvBlock(h, a){ /* 項目268：三冠の脚で3着以内に�
 /* 項目271：帰国後の空白（自動出走だけ）。直近の出走が海外だった馬は、その海外レースから
    5週以上空けないと国内戦を入れない。例外は1つだけ：間隔ちょうど4週・国内G1級・海外で
    走ったレースと同じ距離のとき（BCターフ→ジャパンCの形）。海外転戦・手動・指定は対象外 */
-function returnGapBlocked(h, race, a){
+function _returnGapInfo(h){ /* 項目294：直近の海外出走（週と距離）と最終出走週は戦績だけから決まるのでメモする */
+  const key = h.id + "|" + _resVer + "|" + (h.results ? h.results.length : 0);
+  let info = _memoGap.get(key);
+  if(info !== undefined) return info;
   let lo = null, loAbs = -1, lastAbs = -1;
   for(const r of (h.results || [])){
     if(!r || !r.race) continue;
@@ -4734,10 +4751,15 @@ function returnGapBlocked(h, race, a){
     const ov = overseasRaceByName(r.race);
     if(ov && ra > loAbs){ loAbs = ra; lo = ov; }
   }
-  if(!lo || loAbs !== lastAbs) return false; /* 効くのは直近の出走が海外のときだけ */
-  const gap = a - loAbs;
+  info = { has: !!lo, loAbs, loDist: lo ? lo.distance_m : null, lastAbs };
+  return _memoSet(_memoGap, key, info);
+}
+function returnGapBlocked(h, race, a){
+  const info = _returnGapInfo(h);
+  if(!info.has || info.loAbs !== info.lastAbs) return false; /* 効くのは直近の出走が海外のときだけ */
+  const gap = a - info.loAbs;
   if(gap >= 5) return false;
-  if(gap === 4 && isG1ClassRace(race) && race.distance_m === lo.distance_m) return false; /* 同距離G1の例外 */
+  if(gap === 4 && isG1ClassRace(race) && race.distance_m === info.loDist) return false; /* 同距離G1の例外 */
   return true;
 }
 function autoEntryPass(){
@@ -8602,6 +8624,6 @@ $("#importFile").onchange = (ev) => {
 $("#horseModal").onclick = e => { if(e.target.id==="horseModal") e.target.style.display="none"; };
 boot();
 </script>
-<footer>競馬シミュレーター（趣味） v8.15</footer>
+<footer>競馬シミュレーター（趣味） v8.15.1</footer>
 </body>
 </html>
