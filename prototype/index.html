@@ -4850,6 +4850,8 @@ const OV_TARGET_ROUTES = [
   { id:"hk_tc", name:"香港三冠", series:true, legs:["スチュワーズカップ", "香港ゴールドカップ", "チャンピオンズアンドチェイターカップ"] },
   { id:"aus_tc", name:"豪州秋三冠", series:true, legs:["ランドウィックギニー", "ローズヒルギニー", "ＡＪＣオーストラリアンダービー"] },
   { id:"us_tiara", name:"アメリカ牝馬三冠", series:true, legs:["エイコーンＳ", "ＣＣＡオークス招待Ｓ", "アラバマＳ"] },
+  { id:"us_turf_tc", name:"アメリカターフ三冠", series:true, legs:["ベルモントダービー招待Ｓ", "サラトガダービー招待Ｓ", "ジョッキークラブダービー招待Ｓ"] }, /* 項目300：現実のターフトリニティ。脚の格はGI・GI・GII */
+  { id:"us_turf_tiara", name:"アメリカターフティアラ", series:true, legs:["ベルモントオークス招待Ｓ", "サラトガオークス招待Ｓ", "ジョッキークラブオークス"] }, /* 項目300：牝馬版。脚の格はGI・GII・GIII */
   { id:"arc", name:"凱旋門賞", legs:["アルクドゥトリオンフ賞（凱旋門賞）"], preps:{ 0:["キングジョージ六世＆クイーンエリザベスＳ", "ニエル賞", "フォワ賞", "ヴェルメイユ賞"] } },
   { id:"melbourne", name:"豪州春カーニバル", legs:["メルボルンカップ"], preps:{ 0:["コーフィールドカップ", "コックスプレート"] } },
   { id:"eu_mile", name:"欧州マイル路線", legs:["クイーンアンＳ", "サセックスＳ", "ジャックルマロワ賞", "クイーンエリザベス二世Ｓ"] },
@@ -8951,6 +8953,6 @@ $("#importFile").onchange = (ev) => {
 $("#horseModal").onclick = e => { if(e.target.id==="horseModal") e.target.style.display="none"; };
 boot();
 </script>
-<footer>競馬シミュレーター（趣味） v8.16</footer>
+<footer>競馬シミュレーター（趣味） v8.16.1</footer>
 </body>
 </html>
