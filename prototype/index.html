@@ -265,6 +265,7 @@ function racesThisWeek(y,m,w){
     for(const r of DATA.domestic) if(r.month===m && r.wom===w) out.push(r);
     for(const r of DATA.overseas) if(r.month===m && r.wom===w) out.push(r);
     out.push(...generalRaces(y,m,w));
+    out.push(...regionalRaces(y,m,w)); /* 項目299：専任馬用の地域条件戦 */
     _rtwMemo.set(key, out);
   }
   return out.slice();
@@ -359,6 +360,55 @@ function generalRaces(y,m,w){
   out.push(...jumpRaces(y, m, w)); /* v5.0：障害の一般戦（未勝利・無名オープン） */
   return out;
 }
+/* ================= 地域条件戦（項目299・オーナー設計 2026-11-30） =================
+   専任（欧州／米国）馬のための地域内の下級戦。海外マスターは重賞しか無いため、
+   専任馬が地域の中で登っていけるよう、汎用名（Maiden／条件戦）で自動生成する。
+   舞台はその地域の既存の重賞コースを回し、馬場・距離・年齢条件は同じ月の重賞の
+   組み合わせを借りる（その競馬場であり得ない組み合わせは原理的に出ない）。
+   開催は (年,月,週) の決定的ハッシュで決め、セーブには持たない（障害一般戦と同じ方式）。
+   条件戦は勝ち上がっても何度でも出走でき、2勝でOP扱い（地域の重賞への実績になる）。
+   専任でない馬は出走できない（eligibility 側で関門） */
+const REGIONAL_COND_REGIONS = ["欧州", "アメリカ"];
+function regionalRaces(y, m, w){
+  const out = [];
+  for(const region of REGIONAL_COND_REGIONS){
+    const pool = DATA.overseas.filter(r => ovRegionOf(r.country) === region && r.month === m && r.distance_m != null);
+    if(!pool.length) continue; /* その月に地域の重賞が無ければ条件戦も無い（欧州の冬など）。テンプレは同じ月の重賞から取る：週単位だと競馬場が足りず本数が確保できない */
+    pool.sort((a, b) => (a.name + "|" + a.racecourse).localeCompare(b.name + "|" + b.racecourse, "ja"));
+    const usedCourses = new Set(), usedTpl = new Set(), usedTriple = new Set();
+    const pick = (salt, name) => {
+      let fallback = null;
+      for(let t = 0; t < pool.length; t++){
+        const tpl = pool[Math.floor(jumpHash(y, m, w, salt + t * 131) * pool.length) % pool.length];
+        if(usedTpl.has(tpl)) continue;
+        const triple = name + "|" + tpl.racecourse + "|" + tpl.distance_m;
+        if(usedTriple.has(triple)) continue;
+        if(!usedCourses.has(tpl.racecourse)){ usedCourses.add(tpl.racecourse); usedTpl.add(tpl); usedTriple.add(triple); return tpl; }
+        if(!fallback) fallback = tpl; /* 競馬場が足りない週は、同場でも距離が違えば2鞍目を認める（登録キーは距離込みで一意） */
+      }
+      if(fallback){ usedTpl.add(fallback); usedTriple.add(name + "|" + fallback.racecourse + "|" + fallback.distance_m); return fallback; }
+      return null;
+    };
+    const mkR = (tpl, name, grade) => ({ name, grade, sector: "overseas", category: "general", general: true, regional: region, country: tpl.country, racecourse: tpl.racecourse, surface: tpl.surface, distance_m: tpl.distance_m, conditions: tpl.conditions, weight_type: grade === "条件戦" ? "ハンデ" : (tpl.weight_type || "定量"), month: m, wom: w, labels: [] }); /* 項目299修正（オーナー決定 2026-11-30）：条件戦はハンデ戦（実績馬ほど重い斤量） */
+    let tpl;
+    if(tpl = pick(501, "Maiden")) out.push(mkR(tpl, "Maiden", "未勝利"));
+    if(tpl = pick(502, "Maiden")) out.push(mkR(tpl, "Maiden", "未勝利"));
+    const nCond = jumpHash(y, m, w, 503) < 0.5 ? 3 : 4;
+    for(let i = 0; i < nCond; i++){ if(tpl = pick(510 + i, "条件戦")) out.push(mkR(tpl, "条件戦", "条件戦")); }
+  }
+  return out;
+}
+/* 地域の条件戦（Maiden／条件戦）での勝ち数。2勝でOP扱い＝その地域の重賞への実績になる */
+function regionalWins(h, region){
+  let n = 0;
+  for(const r of (h.results || [])){
+    if(!r || r.finish !== 1) continue;
+    if(r.grade !== "条件戦" && r.grade !== "未勝利") continue;
+    const mm = /（(.+)）/.exec(r.course || "");
+    if(mm && ovRegionOf(mm[1]) === region) n++;
+  }
+  return n;
+}
 /* 賞金（1着〜5着、万円）＝グレード別の設計値 */
 /* 海外の賞金水準（国内同格比）。実際の各国の賞金規模感をもとにした設計値 */
 const COUNTRY_PRIZE = {"サウジアラビア":2.5, "アメリカ":2.2, "アラブ首長国連邦":2.0, "香港":1.8, "オーストラリア":1.5, "イギリス":1.4, "フランス":1.3, "アイルランド":1.2, "カナダ":1.2, "ドイツ":1.0, "イタリア":0.9, "ニュージーランド":0.8};
@@ -374,7 +424,7 @@ function prizeTable(race){
   if(g==="GI"||g==="JpnI") base = 20000; else if(g==="GII"||g==="JpnII") base = 10000;
   else if(g==="GIII"||g==="JpnIII") base = 6000; else if(g==="J-GI") base = 6600; else if(g==="J-GII") base = 4500; else if(g==="J-GIII") base = 3200; else if(g==="L") base = 2600;
   else if(g==="OP") base = 2200; else if(g==="3勝クラス") base = 1800;
-  else if(g==="2勝クラス") base = 1100; else if(g==="1勝クラス") base = 800;
+  else if(g==="2勝クラス"||g==="条件戦") base = 1100; else if(g==="1勝クラス") base = 800;
   else if(g==="未勝利" && race.surface==="障害") base = 780; /* v5.0：障害未勝利の実額水準 */
   else base = 550;
   if(race.sector==="overseas") base *= (COUNTRY_PRIZE[race.country] || 1.6);
@@ -397,6 +447,7 @@ function rivalStrengthBase(race){
   if(g==="OP" && race.surface==="障害" && race.general) return [53,70]; /* v5.0：無名の障害オープン */
   if(g==="L"||g==="OP") return [57,75];
   if(g==="3勝クラス") return [53,69];
+  if(g==="条件戦") return [48,63]; /* 項目299：地域条件戦は2勝クラス相当の相手 */
   if(g==="2勝クラス") return [48,63];
   if(g==="1勝クラス") return [43,58];
   if(race.grade==="新馬") return [34,50];
@@ -405,9 +456,11 @@ function rivalStrengthBase(race){
 }
 function rivalStrength(race){
   const b = rivalStrengthBase(race);
+  /* 項目297（オーナー決定 2026-11-29・数値はゆきちに委任）：レース難度。相手帯だけをずらす（馬の能力・経済には触らない）。現行の帯がノーマル */
+  const d = (typeof S !== "undefined" && S) ? (S.raceDifficulty === "easy" ? -4 : S.raceDifficulty === "hard" ? 4 : 0) : 0;
   const c = (race && race.conditions) || "";
-  if(c.includes("2歳") && !c.includes("2歳以上") && GRADED_SET.includes(race.grade)) return [b[0] - 4, b[1] - 4]; /* v8.2：2歳重賞の相手を一段下げる（オーナー指示のナーフ） */
-  return b;
+  if(c.includes("2歳") && !c.includes("2歳以上") && GRADED_SET.includes(race.grade)) return [b[0] - 4 + d, b[1] - 4 + d]; /* v8.2：2歳重賞の相手を一段下げる（オーナー指示のナーフ） */
+  return [b[0] + d, b[1] + d];
 }
 function fieldSize(race){
   const g = race.grade;
@@ -476,7 +529,7 @@ function foalName(){
 function stallionPower(st){ return st.fee_tier==="S"?79 : st.fee_tier==="A"?74 : st.fee_tier==="B"?69 : 64; } /* v0.50 新スケール */
 function newHorse(o){
   return Object.assign({ id: Math.random().toString(36).slice(2,10), wins:0, earnings:0, results:[], fatigue:0,
-    condition:80, policy:"slope", pregnant:null, /* v8.2：旧 "train" は v8.0 のメニューに無い値で、新規馬が調教されないバグだった */ entries:{}, lastRaceAbs:-9, retired:false, autoEntry:false, autoRot:null, autoPolicy:null, autoRangePlus:null, rotation:[], rotMemo:{}, rotationOnce:[], rotAutoOnce:[], rotOnceAbs:{}, rotCand:[], expPolicy:null } /* expPolicy：項目260の馬別遠征方針 */, o);
+    condition:80, policy:"slope", pregnant:null, /* v8.2：旧 "train" は v8.0 のメニューに無い値で、新規馬が調教されないバグだった */ entries:{}, lastRaceAbs:-9, retired:false, autoEntry:false, autoRot:null, autoPolicy:null, autoRangePlus:null, rotation:[], rotMemo:{}, rotationOnce:[], rotAutoOnce:[], rotOnceAbs:{}, rotCand:[], expPolicy:null, dedicated:null } /* expPolicy：項目260の馬別遠征方針。dedicated：項目299の専任地域（null＝なし） */, o);
 }
 function absWeek(){ return absOf(S.year, S.month, S.week); }
 /* 登録キー（v3.7.1）：馬場・距離まで含める。同名・同場・同グレードでも馬場や距離が違う
@@ -781,6 +834,9 @@ function paramsFromAbility(h){
 }
 function ensureParams(){
   if(!S) return;
+  if(!["easy", "normal", "hard"].includes(S.raceDifficulty)) S.raceDifficulty = "normal"; /* 項目297（migrateV029 と二重化：どちらを経由しても正規化される） */
+  if(!Array.isArray(S.ovTargets)) S.ovTargets = []; /* 項目298 */
+  else if(typeof OV_TARGET_ROUTES !== "undefined") S.ovTargets = S.ovTargets.filter(id => OV_TARGET_ROUTES.some(r => r.id === id));
   for(const h of S.horses){
     if(h.spd == null) paramsFromAbility(h);
     ensureDev(h); /* v8.0：現在値（dev）を持たない馬は年齢相応の進み具合で用意する */
@@ -1867,7 +1923,7 @@ function substituteAncestor(name, year, group){
 function initState(){ invalidateIdx(); /* v7.6 */
   S = { year:2026, month:1, week:1, calVer:2, ver:3, funds:50000, horses:[], stallions: JSON.parse(JSON.stringify(DATA.stallions)),
         courseRecords:{}, raceRecords:{}, recordLog:[], chronicle:[], statsBirths:{}, topics:[], notices:[], yearEndDone:false, phase:"choose", candidates:[], salePool:[], saleYear:2026, usedTemplates:[], firstMatingDone:false,
-        giftQueue:[], giftAprDone:false, giftDecDone:false, giftSet:null, favs:[], mile:null, farmWins:0, farmPrize:0, kanmuri:"", soldHorses:[], autoRotDefault:8, autoPolicyDefault:"積極", autoRangePlusDefault:true, autoBulkOpen:false, retiredOpen:false, hofOpen:false, facilitiesOpen:false, branchOpen:false, topicsOpen:false, noticesOpen:false, autoOverseasPolicy:"消極的", ovFreezeLine:4,
+        giftQueue:[], giftAprDone:false, giftDecDone:false, giftSet:null, favs:[], mile:null, farmWins:0, farmPrize:0, kanmuri:"", soldHorses:[], autoRotDefault:8, autoPolicyDefault:"積極", autoRangePlusDefault:true, autoBulkOpen:false, retiredOpen:false, hofOpen:false, facilitiesOpen:false, branchOpen:false, topicsOpen:false, noticesOpen:false, autoOverseasPolicy:"消極的", ovFreezeLine:4, raceDifficulty:"normal", ovTargets:[],
         mattari: mattariDefault(), retirePolicyDefault:"logic", retireQueue:[], mareLimit:5, debutLimit:5, auctionYear:0, auctionPool:[],
         lineState:{}, lineGf:false, hofGf:true, hofGf2:true, meltNickUsed:false, nicks:{}, nickCand:{}, nickRecord:{}, lineNickStat:{}, branches:{}, branchRecord:{}, branchSeq:0, jockeys: seedJockeys(), jockeySeq: 26, jockeyOpen: false }; /* v7.0：子系統／騎手 */ /* v6.2：ニックス成立（個体）／候補／実績／初期ニックスの+2対象（セーブ別ランダム） */ /* v6.2：特別ニックス（メルトスイート×カルストンライトオ）の初回使用フラグ */ /* v4.2.1：新規セーブは殿堂の経過措置スタンプの対象外（最初から移行済みにしておく） */ /* v3.4：牝系の確立状態（始祖ID→{streak, estYear, decline}）。lineGf は旧セーブの経過措置フラグ */ /* v3.1：まったりモード（自動運転）と引退方針・年末確認キュー。頭数上限（繁殖牝馬／1世代のデビュー馬）はプレイヤー設定可・既定20・最小値なし */
   initStallionRoster(); /* v3.0：各エントリに birthYear／retireAge／retired／fictional と bmsLine を用意する */
@@ -2451,7 +2507,11 @@ function migrateV029(){ reduceClosedDetails(); /* 項目291：既存セーブの
      （遠征費がかかるため、従来どおり手動が原則）。旧 autoOverseas（真偽）の true は「普通」へ読み替える */
   if(!["消極的", "普通", "積極的", "無制限"].includes(S.autoOverseasPolicy)) S.autoOverseasPolicy = (S.autoOverseas === true) ? "普通" : "消極的"; /* 項目260：4段目「無制限」を追加 */
   if(![0, 3, 4, 5, 6].includes(S.ovFreezeLine)) S.ovFreezeLine = 4; /* 項目272：遠征凍結ライン（点） */
+  if(!["easy", "normal", "hard"].includes(S.raceDifficulty)) S.raceDifficulty = "normal"; /* 項目297：レース難度 */
+  if(!Array.isArray(S.ovTargets)) S.ovTargets = []; /* 項目298：遠征目標（路線idの配列） */
+  else if(typeof OV_TARGET_ROUTES !== "undefined") S.ovTargets = S.ovTargets.filter(id => OV_TARGET_ROUTES.some(r => r.id === id));
   for(const h of S.horses){ if(!["消極的", "普通", "積極的", "無制限"].includes(h.expPolicy)) h.expPolicy = null; } /* 項目260：馬別遠征方針（null＝おまかせ） */
+  for(const h of S.horses){ if(!["欧州", "アメリカ"].includes(h.dedicated)) h.dedicated = null; } /* 項目299：専任地域（null＝なし） */
   delete S.autoOverseas;
   for(const h of S.horses){ if(typeof h.autoRangePlus !== "boolean") h.autoRangePlus = null; }
   if(!S.usedTemplates) S.usedTemplates = [];
@@ -2896,22 +2956,27 @@ function ovRegionOf(country){ const g = OV_GEO[country]; return g ? g[0] : "そ�
 function overseasRaceByName(name){ return DATA.overseas.find(r => r.name === name) || null; }
 /* 週 a の時点で馬が海外に滞在中なら {country, region}、日本にいるなら null を返す。
    直近の海外出走（結果または登録）から8週間以内で、その後に国内レースを挟んでいないことが条件 */
+function _stayCountryOf(name, course){
+  const ra = overseasRaceByName(name); if(ra) return ra.country;
+  const mm = /（(.+)）/.exec(course || ""); /* 項目299：地域条件戦はマスターに無いので、コース名の国名から解決する */
+  return (mm && OV_GEO[mm[1]]) ? mm[1] : null;
+}
 function stayLocAt(h, a){
   let bestAbs = -1, country = null;
   for(const r of (h.results || [])){
     if(!r || !r.race) continue;
-    const ra = overseasRaceByName(r.race); if(!ra) continue;
+    const ctry = _stayCountryOf(r.race, r.course); if(!ctry) continue;
     const rabs = resultAbsOf(r);
-    if(rabs >= 0 && rabs < a && rabs > bestAbs){ bestAbs = rabs; country = ra.country; }
+    if(rabs >= 0 && rabs < a && rabs > bestAbs){ bestAbs = rabs; country = ctry; }
   }
   if(h.entries) for(const k of Object.keys(h.entries)){
     const e = h.entries[k]; if(!e || e.sector !== "overseas") continue;
     const ea = +k; if(!(ea < a) || ea <= bestAbs) continue;
-    const ra = overseasRaceByName(e.name); if(ra){ bestAbs = ea; country = ra.country; }
+    const ctry = _stayCountryOf(e.name, e.course); if(ctry){ bestAbs = ea; country = ctry; }
   }
   if(bestAbs < 0 || a - bestAbs > 8) return null;
   for(const r of (h.results || [])){
-    if(!r || !r.race || overseasRaceByName(r.race)) continue;
+    if(!r || !r.race || _stayCountryOf(r.race, r.course)) continue;
     const rabs = resultAbsOf(r); if(rabs > bestAbs && rabs < a) return null;
   }
   if(h.entries) for(const k of Object.keys(h.entries)){
@@ -2992,6 +3057,10 @@ function eligibility(h, race, abs){ /* abs（対象開催の絶対週）を渡�
     if(h.fatigue >= 70) return "疲労が大きい";
     return null;
   }
+  if(race.regional){ /* 項目299：地域条件戦はその地域の専任馬のみ（条件戦は勝ち数不問。Maidenは下の未勝利判定が効く） */
+    if(h.dedicated !== race.regional) return "地域の条件戦は" + race.regional + "専任の馬のみ出走できます";
+    if(race.grade === "条件戦" && g1WinCount(h) > 0) return "G1級に勝利した馬は地域の条件戦に出走できません"; /* 項目299修正（オーナー決定 2026-11-30）：G1勝ち馬は条件戦に出られない */
+  }
   if(race.general){
     if(g==="新馬" && (h.wins>0 || h.results.length>0)) return "新馬戦は未出走馬のみ";
     if(g==="未勝利" && h.wins - jumpWinCount(h) > 0) return "未勝利戦は未勝利馬のみ"; /* v5.0：平地の未勝利判定は平地の勝ち星で（障害勝ちは含めない） */
@@ -3009,7 +3078,7 @@ function eligibility(h, race, abs){ /* abs（対象開催の絶対週）を渡�
   if(!race.general && h.wins===0) return "未勝利馬は新馬・未勝利戦のみ出走できます";
   if(race.sector==="overseas" && GRADED.includes(g)){
     const placed = h.results.some(r => GRADED.includes(r.grade) && r.finish<=3);
-    if(!h.gradedWin && !placed && !(DERBY_ROAD_LEVEL[race.name] != null && derbyCredentialOk(h))) return "海外遠征には国内の重賞・リステッドでの勝利か3着以内が必要です"; /* 項目262：サウジ・UAEダービーは下げ資格（実績）でも可（レースの格下げ）。項目264：実績は重賞・L 3着以内／OP勝ちに緩和。輸送○条件は自動側だけに課す */
+    if(!h.gradedWin && !placed && !(DERBY_ROAD_LEVEL[race.name] != null && derbyCredentialOk(h)) && !(h.dedicated && ovRegionOf(race.country) === h.dedicated && regionalWins(h, h.dedicated) >= 2)) return "海外遠征には国内の重賞・リステッドでの勝利か3着以内が必要です"; /* 項目299：専任馬は地域の条件戦2勝（OP扱い）でも、その地域の重賞に出走できる */ /* 項目262：サウジ・UAEダービーは下げ資格（実績）でも可（レースの格下げ）。項目264：実績は重賞・L 3着以内／OP勝ちに緩和。輸送○条件は自動側だけに課す */
   }
   if(age===2 && tYMD[1]<6 && !race.general) return "2歳の重賞出走は6月以降（試作ルール）";
   const g1line = lineFor(race); /* v5.6：国内G1の出走ライン（手動・自動・ローテーション共通の関門） */
@@ -3913,6 +3982,7 @@ function advanceWeek(){
   if(autoActive() && S.mattari.auto.gift){ while(S.giftQueue && S.giftQueue.length) acceptGift(S.giftQueue[0].name); }
   autoRestPass(); /* 項目279：自動管理の休養（疲労50以上で休養、20以下で調教復帰） */
   rotationPass(); /* v2.2：ローテーション（出走指定）。自動出走より先に処理し、指定馬は自動出走側で対象外にする */
+  ovTargetPass(); /* 項目298：遠征目標（付与・予約）。目標馬は自動出走側で対象外にする */
   autoEntryPass(); /* v2.0：自動出走。skipTo／nextEvent も advanceWeek を経由するので、ここに置けばスキップ中も毎週必ず走る */
   jumpAutoPass(); /* v5.1：障害のみ自動出走（ボタンONの馬だけ） */
   if(!S.silent){ save(); render(); }
@@ -4242,7 +4312,7 @@ function prestigeFloorOk(h, race){
   return prestigeOf(race.grade) <= cap;
 }
 function autoClassRank(h){ const c = horseClass(h); return c==="OP" ? 4 : c==="3勝クラス" ? 3 : c==="2勝クラス" ? 2 : c==="1勝クラス" ? 1 : 0; }
-function autoRaceRank(race){ const g = race.grade; if(g==="新馬" || g==="未勝利") return 0; if(g==="1勝クラス") return 1; if(g==="2勝クラス") return 2; if(g==="3勝クラス") return 3; return 4; }
+function autoRaceRank(race){ const g = race.grade; if(g==="新馬" || g==="未勝利" || g==="条件戦") return 0; /* 項目299：地域条件戦はクラス不問（専任馬は勝ち上がっても使い続けられる） */ if(g==="1勝クラス") return 1; if(g==="2勝クラス") return 2; if(g==="3勝クラス") return 3; return 4; }
 /* レースが世代限定ならその世代（2 or 3）、でなければ 0 を返す。条件の読み方は eligibility() と同一：
    「2歳」を含み「2歳以上」でない＝2歳限定、「3歳」（「3歳以上」の3歳ではない）を含み「3歳以上」でない＝3歳限定。
    牝馬限定クラシックや地方の世代Jpn重賞も conditions の年齢表記で拾える */
@@ -4762,6 +4832,234 @@ function returnGapBlocked(h, race, a){
   if(gap === 4 && isG1ClassRace(race) && race.distance_m === info.loDist) return false; /* 同距離G1の例外 */
   return true;
 }
+/* ================= 遠征目標（項目298・オーナー決定 2026-11-29） =================
+   牧場設定（S.ovTargets・複数選択可）で目標路線を選ぶと、可能性のある馬に目標が付き（h.ovTarget）、
+   長期滞在の形で前哨戦→本番をこの専用パスが予約する。目標馬は通常の自動出走・自動遠征の対象外で、
+   路線に設定されたレース以外には自動で出ない。遠征の年間上限（G1級回数）は目標には適用しない
+   （オーナー決定：上限を超えてよい）。凍結ポイント・凱旋門の輸送条件など自動遠征側の門も、
+   牧場の明示設定として目標には適用しない（手動登録と同じ扱い）。
+   路線は「本番の列＋脚ごとの前哨戦」で定義する。三冠系（series）は前の脚で6着以下／脚の取りこぼしで
+   キャンペーン終了。部門制の開催（ドバイ等）は適性で部門を1つ選んでそれを本番にする */
+const OV_TARGET_ROUTES = [
+  { id:"us_tc", name:"アメリカ三冠", series:true, legs:["ケンタッキーダービー", "プリークネスＳ", "ベルモントＳ"],
+    /* 前哨戦はチェーン（項目298修正3・オーナー指示）：基本は国内のヒヤシンスSで仕上げるか、
+       サウジダービー→UAEダービーの中東経由。アメリカ国内の前哨戦は使わない
+       （ケンタッキーダービーに出た日本馬12頭でアメリカ前哨戦を使ったのは1頭だけ） */
+    prepChains:{ 0:[["ヒヤシンスステークス"], ["サウジダービー", "UAEダービー"]] } },
+  { id:"uk_tc", name:"欧州三冠", series:true, legs:["2000ギニーＳ", "ダービーＳ", "セントレジャーＳ"], preps:{ 1:["ダンテＳ"] } },
+  { id:"hk_tc", name:"香港三冠", series:true, legs:["スチュワーズカップ", "香港ゴールドカップ", "チャンピオンズアンドチェイターカップ"] },
+  { id:"aus_tc", name:"豪州秋三冠", series:true, legs:["ランドウィックギニー", "ローズヒルギニー", "ＡＪＣオーストラリアンダービー"] },
+  { id:"us_tiara", name:"アメリカ牝馬三冠", series:true, legs:["エイコーンＳ", "ＣＣＡオークス招待Ｓ", "アラバマＳ"] },
+  { id:"arc", name:"凱旋門賞", legs:["アルクドゥトリオンフ賞（凱旋門賞）"], preps:{ 0:["キングジョージ六世＆クイーンエリザベスＳ", "ニエル賞", "フォワ賞", "ヴェルメイユ賞"] } },
+  { id:"melbourne", name:"豪州春カーニバル", legs:["メルボルンカップ"], preps:{ 0:["コーフィールドカップ", "コックスプレート"] } },
+  { id:"eu_mile", name:"欧州マイル路線", legs:["クイーンアンＳ", "サセックスＳ", "ジャックルマロワ賞", "クイーンエリザベス二世Ｓ"] },
+  { id:"dubai", name:"ドバイワールドカップデー", divisions:[
+    { key:"wc", race:"ドバイワールドカップ", preps:["アルマクトゥームチャレンジ"] },
+    { key:"sheema", race:"ドバイシーマクラシック", preps:["ドバイシティオブゴールド"] },
+    { key:"turf", race:"ドバイターフ", preps:["ジェベルハッタ"] },
+    { key:"shaheen", race:"ドバイゴールデンシャヒーン" },
+    { key:"alquoz", race:"アルクォーツスプリント" } ] },
+  { id:"bc", name:"ブリーダーズカップ", divisions:[
+    { key:"classic", race:"ブリーダーズカップクラシック" },
+    { key:"turf", race:"ブリーダーズカップターフ" },
+    { key:"mile", race:"ブリーダーズカップマイル" },
+    { key:"distaff", race:"ブリーダーズカップディスタフ" },
+    { key:"fmturf", race:"ブリーダーズカップフィリーアンドメアターフ" },
+    { key:"sprint", race:"ブリーダーズカップスプリント" },
+    { key:"dirtmile", race:"ブリーダーズカップダートマイル" },
+    { key:"turfsprint", race:"ブリーダーズカップターフスプリント" },
+    { key:"fmsprint", race:"ブリーダーズカップフィリーアンドメアスプリント" } ] },
+  { id:"hk_intl", name:"香港国際競走", divisions:[
+    { key:"cup", race:"香港カップ" },
+    { key:"mile", race:"香港マイル", preps:["ジョッキークラブマイル"] },
+    { key:"vase", race:"香港ヴァーズ" },
+    { key:"sprint", race:"香港スプリント", preps:["ジョッキークラブスプリント"] } ] },
+  { id:"saudi", name:"サウジカップデー", divisions:[
+    { key:"cup", race:"サウジカップ" },
+    { key:"neom", race:"ネオムターフカップ" },
+    { key:"redsea", race:"レッドシーターフハンデキャップ" },
+    { key:"sprint1351", race:"1351ターフスプリント" },
+    { key:"riyadh", race:"リヤドダートスプリント" } ] },
+  { id:"pegasus", name:"ペガサスワールドカップ", divisions:[
+    { key:"dirt", race:"ペガサスワールドカップ招待Ｓ" },
+    { key:"turf", race:"ペガサスワールドカップターフ招待Ｓ" } ] },
+];
+function ovRouteById(id){ return OV_TARGET_ROUTES.find(r => r.id === id) || null; }
+function ovRouteLegRaces(route, divKey){
+  if(route.divisions){ const d = route.divisions.find(x => x.key === divKey); return d ? [d.race] : []; }
+  return (route.legs || []).slice();
+}
+function ovRoutePrepsFor(route, divKey, legIdx){
+  if(route.prepChains && route.prepChains[legIdx]) return route.prepChains[legIdx].flat();
+  if(route.divisions){ const d = route.divisions.find(x => x.key === divKey); return (d && d.preps) ? d.preps.slice() : []; }
+  return (route.preps && route.preps[legIdx]) ? route.preps[legIdx].slice() : [];
+}
+function ovPrepChainsFor(route, divKey, legIdx){
+  /* 前哨戦のチェーン列：1つの脚で走るのは1チェーンだけ。チェーン内は順番に進み、
+     前の段が終わっているか開催週を過ぎていれば次の段を予約できる。
+     通常の前哨戦（preps）は「どれか1つ」なので1段チェーンの並びとして扱う */
+  if(route.prepChains && route.prepChains[legIdx]) return route.prepChains[legIdx].map(c => c.slice());
+  return ovRoutePrepsFor(route, divKey, legIdx).map(p => [p]);
+}
+function ovRaceAbsInYear(name, year){ const r = overseasRaceByName(name); return r ? absOf(year, r.month, r.wom) : null; }
+function anyRaceByName(name){ return overseasRaceByName(name) || (DATA.domestic || []).find(r => r.name === name) || null; }
+function anyRaceAbsInYear(name, year){ const r = anyRaceByName(name); return r ? absOf(year, r.month, r.wom) : null; }
+function ovCondAgeSexOk(h, race, year){
+  /* 開催年の年齢・性別条件（マスターの conditions は「3歳」「4歳以上」「3歳牝」の形式） */
+  const c = race.conditions || "";
+  const age = year - h.birthYear;
+  const mMin = /^(\d)歳以上/.exec(c), mExact = /^(\d)歳/.exec(c);
+  if(mMin){ if(age < +mMin[1]) return false; }
+  else if(mExact){ if(age !== +mExact[1]) return false; }
+  if(c.includes("牝") && h.sex !== "牝") return false;
+  return true;
+}
+function ovCampaignState(h){
+  /* h.ovTarget = {route, div, year} の進行状態を戦績から導出する（保存しない）。
+     over＝キャンペーン終了（最終戦を走った／三冠系で脱落・取りこぼし／全部の脚が過ぎた） */
+  const t = h.ovTarget; if(!t) return null;
+  const route = ovRouteById(t.route); if(!route) return { over:true };
+  const legs = ovRouteLegRaces(route, t.div);
+  if(!legs.length) return { over:true };
+  const yr = t.year, y0 = absOf(yr, 1, 1), y1 = absOf(yr + 1, 1, 1);
+  let nextLeg = legs.length;
+  for(let i = 0; i < legs.length; i++){
+    const res = (h.results || []).find(r => r.race === legs[i] && resultAbsOf(r) >= y0 && resultAbsOf(r) < y1);
+    if(res){
+      if(route.series && res.finish > 5 && i < legs.length - 1) return { over:true, route, year:yr };
+      continue;
+    }
+    const la = ovRaceAbsInYear(legs[i], yr);
+    if(la != null && la < absWeek()){ if(route.series) return { over:true, route, year:yr }; continue; }
+    nextLeg = i; break;
+  }
+  if(nextLeg >= legs.length) return { over:true, ranFinal:true, route, year:yr };
+  return { route, div:t.div, year:yr, nextLeg };
+}
+const OV_TARGET_GATE_GRADES = ["GI", "GII", "GIII", "G1", "G2", "G3", "JpnI", "JpnII", "JpnIII", "L"];
+function ovTargetGateOk(h, route, divKey, year){
+  /* 「可能性のある馬」の門：実績ゲート（eligibility と同じ）＋今の力（目標レベル9以上＝G1級に手が届く）
+     ＋路線の全脚が年齢・性別・距離適性・馬場適性に合うこと。海外適性✕確定は除外 */
+  if(overseasAffBlocked(h)) return false;
+  if(!(derbyOvOk(h) || yusoOkAuto(h))) return false; /* 輸送の素質：海外○か輸送○（どちらも予想込み）が要る。項目264/267のダービーロードと同じ形（長期の遠征に送る馬の最低条件） */
+  if(!(h.gradedWin || (h.results || []).some(r => OV_TARGET_GATE_GRADES.includes(r.grade) && r.finish <= 3))) return false;
+  if(autoTargetLevel(h) < 9) return false;
+  if(autoAbilityLevel(h) < 8) return false; /* 項目298修正5：能力の数字そのものも見る（今のスピード・スタミナ・根性の平均がG2級＝70以上）。レベルは勝てば上がる合成値なので、数字の弱い馬がフォームだけで通らないように */
+  const aRg = [h.distMin, h.distMax]; /* 項目298修正4：距離は完全適正（±200の許容を見ない）。許容の縁でステイヤーがマイル戦に送られるのを防ぐ */
+  for(const name of ovRouteLegRaces(route, divKey)){
+    const r = overseasRaceByName(name); if(!r) return false;
+    if(!ovCondAgeSexOk(h, r, year)) return false;
+    if(r.distance_m != null && (r.distance_m < aRg[0] || r.distance_m > aRg[1])) return false;
+    if(r.surface && !betterSurfOk(h, r.surface)) return false; /* 馬場は「いい方」だけ（自動出走の重賞と同じ基準）。芝馬をダート三冠に送るような判定を防ぐ */
+  }
+  return true;
+}
+function ovPickDivision(h, route, year){
+  /* 部門制：適性が合う部門のうち、適性中心に最も近い距離のものを選ぶ（距離は完全適正・修正4） */
+  const aRg = [h.distMin, h.distMax], mid = (aRg[0] + aRg[1]) / 2;
+  let best = null, bestDiff = Infinity;
+  for(const d of route.divisions){
+    const r = overseasRaceByName(d.race); if(!r) continue;
+    if(!ovCondAgeSexOk(h, r, year)) continue;
+    if(r.distance_m != null && (r.distance_m < aRg[0] || r.distance_m > aRg[1])) continue;
+    if(r.surface && !betterSurfOk(h, r.surface)) continue;
+    const diff = Math.abs((r.distance_m || mid) - mid);
+    if(diff < bestDiff){ bestDiff = diff; best = d.key; }
+  }
+  return best;
+}
+function ovRouteFirstAbs(route, divKey, year){
+  /* キャンペーンの最初の「これから来る」レース（第1脚かその前哨戦）。過ぎた前哨戦は数えない
+     （春に設定を有効化しても、前哨戦が終わっていれば第1脚から入れる） */
+  const now = absWeek();
+  let first = null;
+  /* 厳密に未来のレースだけを数える：海外レースは当週登録できない（出発・検疫週の規則）ため、
+     当週のレースを起点に付けると第1戦を取りこぼして三冠系が即終了してしまう */
+  const consider = (name) => { const a = anyRaceAbsInYear(name, year); if(a != null && a > now && (first == null || a < first)) first = a; };
+  const legs = ovRouteLegRaces(route, divKey);
+  if(legs.length) consider(legs[0]);
+  for(const pn of ovRoutePrepsFor(route, divKey, 0)) consider(pn);
+  return first;
+}
+function ovTargetPass(){
+  if(!S || S.phase === "choose") return;
+  const targets = Array.isArray(S.ovTargets) ? S.ovTargets : [];
+  /* 1) 付け外し：牧場設定から外れた路線・終了したキャンペーン・対象外になった馬の目標を外す */
+  for(const h of S.horses){
+    if(!h.ovTarget) continue;
+    if(h.status !== "racehorse" || h.retired || h.jumpAuto || !targets.includes(h.ovTarget.route)){ delete h.ovTarget; continue; }
+    const st = ovCampaignState(h);
+    if(!st || st.over) delete h.ovTarget;
+  }
+  /* 2) 付与：最初のレースが10週以内に来る路線について、門を満たす馬に付ける（1頭1目標・最も近い路線） */
+  for(const h of S.horses){
+    if(h.ovTarget || h.status !== "racehorse" || h.retired || h.jumpAuto) continue;
+    if(h.rotation && h.rotation.some(k => rotationRaceOf(k))) continue; /* プレイヤーの指定がある馬はその計画を優先 */
+    if(h.entries && Object.keys(h.entries).some(a => +a >= absWeek())) continue;
+    let best = null;
+    for(const rid of targets){
+      const route = ovRouteById(rid); if(!route) continue;
+      for(const yr of [S.year, S.year + 1]){
+        const div = route.divisions ? ovPickDivision(h, route, yr) : null;
+        if(route.divisions && !div) continue;
+        const fa = ovRouteFirstAbs(route, div, yr);
+        if(fa == null || fa < absWeek() || fa > absWeek() + 10) continue;
+        if(!ovTargetGateOk(h, route, div, yr)) continue;
+        if(!best || fa < best.fa) best = { route, div, year:yr, fa };
+        break; /* その路線は近い方の年で決める */
+      }
+    }
+    if(best){
+      h.ovTarget = { route: best.route.id, div: best.div, year: best.year };
+      topic("🎯 遠征目標：" + h.name + " は「" + best.route.name + "」を目指します");
+    }
+  }
+  /* 3) 予約：窓（3週先まで）に入った路線レース（前哨戦→本番）を1つ登録する。年間の遠征上限は見ない */
+  const savedAhead = entryWeekAhead;
+  for(const h of S.horses){
+    if(!h.ovTarget || h.status !== "racehorse" || h.retired) continue;
+    if(isInjured(h) || h.fatigue >= 70 || h.condition < AUTO_COND_MIN) continue;
+    if(h.entries && Object.keys(h.entries).some(a => +a >= absWeek())) continue;
+    const st = ovCampaignState(h); if(!st || st.over || st.nextLeg == null) continue;
+    const route = st.route, yr = st.year, li = st.nextLeg;
+    const legs = ovRouteLegRaces(route, st.div);
+    const y0 = absOf(yr, 1, 1), y1 = absOf(yr + 1, 1, 1);
+    const ranNames = new Set((h.results || []).filter(r => resultAbsOf(r) >= y0 && resultAbsOf(r) < y1).map(r => r.race));
+    const chains = ovPrepChainsFor(route, st.div, li);
+    const activeChain = chains.find(c => c.some(pn => ranNames.has(pn))) || null;
+    const seq = [];
+    for(const c of (activeChain ? [activeChain] : chains)){
+      for(let i = 0; i < c.length; i++){
+        if(ranNames.has(c[i])) continue;
+        let okChain = true;
+        for(let j = 0; j < i; j++){ const pa = anyRaceAbsInYear(c[j], yr); if(!ranNames.has(c[j]) && pa != null && pa > absWeek()){ okChain = false; break; } }
+        if(okChain) seq.push(c[i]);
+      }
+    }
+    seq.push(legs[li]);
+    let booked = false;
+    for(let k = 0; k <= 3 && !booked; k++){
+      const t = shiftWeek(S.year, S.month, S.week, k);
+      const a = absWeek() + k;
+      entryWeekAhead = k;
+      for(const name of seq){
+        if(anyRaceAbsInYear(name, yr) !== a) continue;
+        const race = racesThisWeek(t[0], t[1], t[2]).find(r => r.name === name);
+        if(!race) continue;
+        if(race.sector === "overseas" && S.funds < EXPEDITION_FEE) continue; /* 遠征費は海外レースだけ */
+        if(race.distance_m != null){ const aRg = autoRangeOf(h); if(race.distance_m < aRg[0] || race.distance_m > aRg[1]) continue; }
+        if(race.surface && !betterSurfOk(h, race.surface)) continue; /* 付与時と同じ馬場基準を予約時にも */
+        if(isG1ClassRace(race) && h.condition < 70) continue; /* 項目278と同基準：G1級は状態70以上 */
+        if(eligibility(h, race)) continue;
+        if(!h.entries) h.entries = {};
+        h.entries[a] = { key: raceKeyOf(a, race), style: h.stylePref || bestStyle(h), sector: race.sector, course: courseOf(race, fromAbs(a)[0]), dist: race.distance_m || null, name: race.name };
+        topic("🎯 遠征目標（" + route.name + "）：" + h.name + " を " + race.name + " に登録しました");
+        booked = true; break;
+      }
+    }
+  }
+  entryWeekAhead = savedAhead;
+}
 function autoEntryPass(){
   if(!S || S.phase==="choose") return;
   const savedAhead = entryWeekAhead;
@@ -4773,6 +5071,7 @@ function autoEntryPass(){
     if(h.status!=="racehorse" || h.retired || (!h.autoEntry && !forceAll)) continue;
     if(h.rotation && h.rotation.some(k=>rotationRaceOf(k))) continue; /* プレイヤーのローテーション指定がある馬は指定レースだけ走る（v2.2）。自動指定（h.rotAuto）だけの馬は対象外にしない（v3.5・オーナー指摘：G1勝ち馬が年1走だけになっていた） */
     if(h.jumpAuto) continue; /* v5.1：障害のみ自動出走がONの馬は平地の自動出走に混ぜない */
+    if(h.ovTarget) continue; /* 項目298：遠征目標の馬は路線のレースだけを走る（ovTargetPass が予約する） */
     if(isInjured(h)) continue;                                   /* 故障中は絶対に出走しない */
     if(h.fatigue>=70 || h.condition<AUTO_COND_MIN) continue;     /* 故障ゾーン（疲労・状態）に入る馬は登録しない */
     if(h.entries && Object.keys(h.entries).some(a=>+a>=absWeek())) continue; /* 既に先行登録がある馬は触らない */
@@ -4795,7 +5094,12 @@ function autoEntryPass(){
       for(const race of racesThisWeek(t[0], t[1], t[2])){
         if(isJumpRace(race)) continue; /* v5.0：障害は自動出走の対象外（手動＋ローテーションのみ） */
         if(race.name === "宝塚記念" && yr - h.birthYear === 3) continue; /* v7.11：3歳は宝塚記念に自動で入れない（オーナー判断）。クラシック後の休養中はG1しか拾えず、6月のG1＝宝塚に寄ってしまうため。手動・指定は可 */
-        if(race.sector==="overseas"){ /* 項目260：自動遠征は馬ごとの実効段（消極的／普通／積極的／無制限）で判定。牧場方針は自動導出の天井、プレイヤーの馬別設定は天井を超えて通る */
+        const dedRace = !!(h.dedicated && race.sector==="overseas" && ovRegionOf(race.country) === h.dedicated); /* 項目299：専任地域のレースか */
+        if(race.regional && !dedRace) continue; /* 項目299：地域条件戦はその地域の専任馬だけ */
+        if(h.dedicated && !dedRace) continue; /* 項目299：専任馬の自動出走は専任地域だけが対象（国内・他地域は拾わない） */
+        if(dedRace && race.grade === "条件戦" && h.wins === 0) continue; /* 項目299：未勝利馬はまずMaidenへ（自動だけの振り分け。手動は不問） */
+        if(dedRace && !race.regional && raceLevelOf(race.grade) > targetLv + 1) continue; /* 項目299：専任先の重賞にもレベル判定（項目261と同じ+1まで） */
+        if(race.sector==="overseas" && !dedRace){ /* 項目260：自動遠征は馬ごとの実効段（消極的／普通／積極的／無制限）で判定。牧場方針は自動導出の天井、プレイヤーの馬別設定は天井を超えて通る。項目299：専任馬は段・行き先・枠・凍結の対象外（プレイヤーの明示指定のため） */
           let tierForRace = expTier;
           if(!tierForRace && DERBY_ROAD_LEVEL[race.name] != null && (derbyAutoOk(h) || wonSaudiDerbyThisYear(h)) && derbyPolicyOk(h)) tierForRace = "普通"; /* 項目262：ダービーロードは下げ資格＋方針が普通以上で遠征可。項目264：資格は実績（重賞・L 3着以内／OP勝ち）＋輸送○（予想込み）。項目266：サウジダービーの勝ち自体も資格になる（UAE直行） */
           if(!tierForRace) continue;
@@ -4819,7 +5123,7 @@ function autoEntryPass(){
         const far = race.distance_m!=null && (race.distance_m<aRg[0] || race.distance_m>aRg[1]);
         if(race.distance_m==null || (far && !maidenOpen)) continue;
         if(autoOverClass(h, race)) continue;                    /* 格上挑戦はしない（自クラス以下だけ。ただし世代限定重賞は1勝以上で例外＝v2.1） */
-        if(!(race.sector==="overseas" && expTier==="無制限") && !prestigeFloorOk(h, race)) continue; /* 格の地板（v3.1）：ベスト勝利より2段階以上下のレースには入れない（項目260：免除は無制限の海外遠征だけ） */
+        if(!(dedRace && race.regional) && !(race.sector==="overseas" && expTier==="無制限") && !prestigeFloorOk(h, race)) continue; /* 格の地板（v3.1）：ベスト勝利より2段階以上下のレースには入れない（項目260：免除は無制限の海外遠征だけ。項目299：専任馬の地域条件戦も免除＝勝ち上がっても条件戦に戻れる） */
         if(a < restUntil && !isG1ClassRace(race)) continue;    /* v6.5：休養中はG1以外を拾わない */
         if(legPend && a < legPend.abs && a >= legPend.abs - 5 && raceKeyOf(a, race) !== raceKeyOf(legPend.abs, legPend.race) && !crownRouteOf(legPend.race).legs.includes(race.name) && !(race.labels || []).includes("トライアル：" + legPend.race.name)) continue; /* v6.5：脚の直前5週は路線外を足さない（脚のトライアルは可）。v6.5.1：同じ路線の他の脚は路線内なので対象外（有馬指定でジャパンCが止まっていた） */
         if(derbyPend && DERBY_ROAD_LEVEL[race.name] == null && a < derbyPend.abs && a >= derbyPend.abs - 2) continue; /* 項目265：優先組はダービーの直前2週に他のレースを入れない（出走間隔の関門でダービーが閉ざされるのを防ぐ） */
@@ -4827,7 +5131,7 @@ function autoEntryPass(){
         if(isG1ClassRace(race) && h.condition < 70) continue; /* 項目278：G1級の自動登録は状態70以上（万全でない馬を大レースに自動では入れない）。手動・ローテーション指定は対象外 */
         if(ageOf(h) === 3 && autumnGroup1Blocked(h, race)) continue; /* 項目284：出走規制グループ（秋・全接続＝1域）は3歳の自動出走が年2戦まで */
         if(kikukaJcBlocked(h, race)) continue; /* 項目286：菊花賞を走った3歳はその年のジャパンCに自動で入らない */
-        if(arcAutoBlocked(h, race)) continue; /* 項目282：凱旋門賞への自動遠征は3歳・輸送○（予想込み）が必須 */
+        if(!dedRace && arcAutoBlocked(h, race)) continue; /* 項目282：凱旋門賞への自動遠征は3歳・輸送○（予想込み）が必須。項目299（オーナー決定 2026-11-30）：専任馬は在住なので対象外（その馬にとっては日本へ行く方が遠征） */
         let eligReason = eligibility(h, race, a);              /* 関門は手動と完全同一（v5.6：その開催の抽選当選も見る） */
         if(eligReason && eligReason.startsWith("賞金不足") && rollLineLottery(h, race, a)) eligReason = eligibility(h, race, a); /* v5.6：ライン未達なら開催1回限りの抽選 */
         if(eligReason) continue;
@@ -4844,11 +5148,11 @@ function autoEntryPass(){
            v5.6改革（オーナー承認）：リザーブは残りフィットG1全部を数え、G1自身はリザーブで止めない
            （年間上限は autoDueAbs 側で効く）。旧仕様は「最大3つまで」＋G1自身にも適用だったため、
            前哨戦で枠を使い切ると一番近いG1から犠牲になる逆転があった */
-        if(targetLv >= 9 && !(race.sector==="overseas" && expTier==="無制限") && !G1_GRADES.includes(race.grade)){ /* 項目260：無制限の海外遠征は国内G1リザーブに縛られない。項目261：リザーブはG1に出られるレベル（9以上）の馬だけ */
+        if(targetLv >= 9 && !race.regional && !(race.sector==="overseas" && expTier==="無制限") && !G1_GRADES.includes(race.grade)){ /* 項目260：無制限の海外遠征は国内G1リザーブに縛られない。項目261：リザーブはG1に出られるレベル（9以上）の馬だけ。項目299：地域条件戦はリザーブの対象外 */
           const used = autoStartsInYear(h, yr);
           if(AUTO_CAP - (used + 1) < reserveOf(yr)) continue;
         }
-        cands.push({ race, abs:a, tier:autoGradeTier(race), graded, shinba: race.grade === "新馬", far, edge: (race.distance_m < h.distMin || race.distance_m > h.distMax) ? 1 : 0, sw: (lastSurf && race.surface && race.surface !== lastSurf) ? 1 : 0, distDiff: Math.abs(race.distance_m - mid) - (fPref && isFillyOnlyRace(race) ? 300 : 0), fo: isFillyOnlyRace(race), prize: prizeTable(race)[0], prio: ((h.rotCand || []).some(c => c.key === rotationKeyOf(race) && c.abs === a) || (derbyPend && DERBY_ROAD_LEVEL[race.name] != null && a === derbyPend.abs)) ? 1 : 0, /* 項目265：優先組のダービー自体も最優先 */ ovPen: (race.sector==="overseas" && expTier!=="無制限" && DERBY_ROAD_LEVEL[race.name] == null) ? expClassicPenalty(h, a, yr) : 0 /* 項目262：ダービーロード自体はクラシック期の路線なので減点しない */ }); /* 項目262：prio＝優先候補のあるレースを最優先（全セクター対象）。ovPen＝3歳クラシック期の海外減点（春2段・秋1段） */ /* v6.5：edge＝素の適性範囲外（許容幅でのみ届く）。v7.10：牝馬は牝馬限定戦を距離300m分近く扱う */
+        cands.push({ race, abs:a, tier:autoGradeTier(race), graded, shinba: race.grade === "新馬", far, edge: (race.distance_m < h.distMin || race.distance_m > h.distMax) ? 1 : 0, sw: (lastSurf && race.surface && race.surface !== lastSurf) ? 1 : 0, distDiff: Math.abs(race.distance_m - mid) - (fPref && isFillyOnlyRace(race) ? 300 : 0), fo: isFillyOnlyRace(race), prize: prizeTable(race)[0], prio: ((h.rotCand || []).some(c => c.key === rotationKeyOf(race) && c.abs === a) || (derbyPend && DERBY_ROAD_LEVEL[race.name] != null && a === derbyPend.abs)) ? 1 : 0, /* 項目265：優先組のダービー自体も最優先 */ ovPen: (!dedRace && race.sector==="overseas" && expTier!=="無制限" && DERBY_ROAD_LEVEL[race.name] == null) ? expClassicPenalty(h, a, yr) : 0 /* 項目262：ダービーロード自体はクラシック期の路線なので減点しない。項目299：専任馬は在住扱いでクラシック期減点なし */ }); /* 項目262：prio＝優先候補のあるレースを最優先（全セクター対象）。ovPen＝3歳クラシック期の海外減点（春2段・秋1段） */ /* v6.5：edge＝素の適性範囲外（許容幅でのみ届く）。v7.10：牝馬は牝馬限定戦を距離300m分近く扱う */
       }
     }
     if(cands.some(c=>!c.far)) for(let i=cands.length-1;i>=0;i--) if(cands[i].far) cands.splice(i,1); /* v3.7：範囲内の候補がある馬は範囲外（far）を使わない */
@@ -4872,6 +5176,7 @@ function autoEntryPass(){
     if(!gradedCands.length) surfTrim(ordCands);
     let big = autoUpcomingBig(h);
     if(big && autoGenLimit(big.race) === 0 && raceLevelOf(big.race.grade) > targetLv + 1) big = null; /* v7.1／項目261：レベル+1を超える古馬大レースへの温存はしない（世代限定の温存は従来どおり） */
+    if(h.dedicated) big = null; /* 項目299：専任馬は国内の大レースのために温存しない（主戦場は専任地域） */
     let pick = null;
     if(gradedCands.length){
       pick = gradedCands[0];
@@ -4881,7 +5186,7 @@ function autoEntryPass(){
     }
     /* v5.7：海外の温存。候補が海外レースで、その先に行きやすさで上回るG1が控えているなら
        今週の遠征は見送る（目先の豪州G1で枠と間隔を潰して香港スプリント等を逃さない） */
-    if(pick && pick.race.sector === "overseas" && DERBY_ROAD_LEVEL[pick.race.name] == null){ /* 項目262：ダービーロードの前哨戦は、控えたG1（ケンタッキー等）のために見送らない */
+    if(pick && !h.dedicated && pick.race.sector === "overseas" && DERBY_ROAD_LEVEL[pick.race.name] == null){ /* 項目262：ダービーロードの前哨戦は、控えたG1（ケンタッキー等）のために見送らない。項目299：専任馬は遠征の温存対象外 */
       const up = autoUpcomingOverseas(h);
       if(up && up.abs > pick.abs && (pick.race.grade !== "GI" || (pick.race.access || 2) < up.access)) pick = null;
     }
@@ -5726,6 +6031,8 @@ function autoBulkHtml(){
     + "<button data-auto-allrangeplus='on'>全馬 ±200許容</button> <button data-auto-allrangeplus='off' class='ghost'>全馬 適性内のみ</button> "
     + "<label>海外遠征（自動）：<select data-auto-overseas>" + ["消極的","普通","積極的","無制限"].map(pol=>"<option value='" + pol + "'" + ((S.autoOverseasPolicy || "消極的")===pol ? " selected" : "") + ">" + pol + "</option>").join("") + "</select></label> <span class='sub'>この設定は「自動で判断される馬」の上限（天井）です。馬ごとに設定した遠征方針は、この上限を超えてもそのまま効きます（ただし、設定した段の資格を満たさない馬は行きません）。行き先は日本馬が実際に行く56レースが土台（無制限だけ全レース）。資格は段ごと：消極的＝G1を3勝以上した馬だけ年1回まで／普通＝G1勝ちか重賞2勝以上、行きやすさA以上のG1のみ、年2回まで／積極的＝G2以上の実績があり今の力（レベル5）も足りる馬、年3回まで／無制限＝資格・上限なしで、格の地板と国内G1リザーブも海外には適用しません。年間の回数はG1級の遠征だけを数えます（G2以下は数えません）。馬ごとの方針が「おまかせ」の馬は、実績とレベルから自動で段が決まります。いずれも国内重賞・リステッドで勝利か3着以内の実績（出走の関門）と、資金が遠征費（1,000万円）以上あることが前提で、検疫週の確保などは手動遠征と同一です。3歳馬はクラシック期（春はダービーまで、秋は菊花賞まで）遠征が後回しになります。海外の着順でポイントが付く馬は、ライン（既定4点）に達すると自動遠征が凍結されます（10着以下+2点／6〜9着+1点／4〜5着−1点／3着以内−2点）。ポイントは海外の着順だけで動き、国内で勝っても戻りません。凍結した馬をもう一度海外に出す場合は手動で登録してください（好走すれば減点されます）</span> "
     + "<label>遠征凍結ライン：<select data-ov-freeze>" + [[3,"3点"],[4,"4点（既定）"],[5,"5点"],[6,"6点"],[0,"凍結しない"]].map(([v,lb])=>"<option value='" + v + "'" + (ovFreezeLine()===v ? " selected" : "") + ">" + lb + "</option>").join("") + "</select></label> <span class='sub'>海外で大敗が続く馬の自動遠征を止めるラインです。着順ポイント：10着以下+2／6〜9着+1／4〜5着−1／3着以内−2（下限0）。国内は凍結中も通常どおり出走できます</span> "
+    + "<label>レース難度：<select data-race-difficulty>" + [["easy", "イージー"], ["normal", "ノーマル"], ["hard", "ハード"]].map(([v, lb]) => "<option value='" + v + "'" + ((S.raceDifficulty || "normal") === v ? " selected" : "") + ">" + lb + "</option>").join("") + "</select></label> <span class='sub'>相手の強さだけが変わります（今の強さがノーマル。イージーは相手が少し弱く、ハードは少し強くなります）。馬の能力や経済には影響しません</span> "
+    + "<span>遠征目標：" + OV_TARGET_ROUTES.map(r => "<label style='margin-right:8px;'><input type='checkbox' data-ov-target='" + r.id + "'" + ((S.ovTargets || []).includes(r.id) ? " checked" : "") + "> " + r.name + "</label>").join("") + "</span> <span class='sub'>牧場全体で狙う海外の路線です（複数選択可）。可能性のある馬（国内重賞・リステッドの実績があり、今の力がG1級に届き、輸送○か海外○（予想込み）があり、路線の距離・馬場・年齢条件に合う馬）に自動で目標が付き、長期滞在の形で前哨戦から本番まで送り込みます。目標が付いた馬は通常の自動出走・自動遠征から外れて路線のレースだけを走り、遠征の年間上限（G1級の回数）も適用されません。三冠系の路線は、前の脚で6着以下になるとキャンペーン終了です</span> "
     + "<label>故障リスク高の馬（自動出走）：<select data-auto-fragilecare><option value='on'" + (S.fragileCare !== false ? " selected" : "") + ">間隔を広げる</option><option value='off'" + (S.fragileCare === false ? " selected" : "") + ">通常どおり</option></select></label> <span class='sub'>特性「故障しやすい」の馬は故障率が通常の約2倍。広げる＝一般レースは最低中8週・年間目標4戦（障害のみ自動も間隔+4週）。重賞の下限（中2週）は変わりません</span> "
     + "<span class='sub'>馬ごとのON/OFF・出走間隔・方針・適性±200は下の自動出走設定か、各馬のページで変更できます</span></div></details>";
 }
@@ -5785,6 +6092,8 @@ function bindAutoEntryControls(){
   document.querySelectorAll("[data-auto-defrangeplus]").forEach(sel=>sel.onchange=()=>{ S.autoRangePlusDefault = sel.value!=="off"; save(); render(); });
   document.querySelectorAll("[data-auto-overseas]").forEach(sel=>sel.onchange=()=>{ S.autoOverseasPolicy = sel.value; save(); render(); });
   document.querySelectorAll("[data-ov-freeze]").forEach(sel=>sel.onchange=()=>{ S.ovFreezeLine = +sel.value; save(); render(); }); /* 項目272 */
+  document.querySelectorAll("[data-race-difficulty]").forEach(sel=>sel.onchange=()=>{ S.raceDifficulty = sel.value; save(); render(); }); /* 項目297 */
+  document.querySelectorAll("[data-ov-target]").forEach(cb=>cb.onchange=()=>{ const id = cb.getAttribute("data-ov-target"); if(!Array.isArray(S.ovTargets)) S.ovTargets = []; S.ovTargets = cb.checked ? [...new Set([...S.ovTargets, id])] : S.ovTargets.filter(x => x !== id); save(); render(); }); /* 項目298 */
   document.querySelectorAll("[data-auto-fragilecare]").forEach(sel=>sel.onchange=()=>{ S.fragileCare = sel.value === "on"; save(); render(); }); /* v6.0 */
   document.querySelectorAll("[data-auto-allrangeplus]").forEach(b=>b.onclick=()=>{ setAllAutoRangePlus(b.getAttribute("data-auto-allrangeplus")==="on"); save(); render(); });
   document.querySelectorAll("[data-auto-rangeplus]").forEach(sel=>sel.onchange=()=>{ const h = S.horses.find(x=>x.id===sel.getAttribute("data-auto-rangeplus")); if(h){ h.autoRangePlus = sel.value==="" ? null : sel.value==="on"; save(); render(); } });
@@ -6745,7 +7054,7 @@ function viewManual(){
   h += sec("💰 国内G1の出走ライン",
     "国内のG1（2歳G1と障害G1を除く）には「出走ライン」があります。本物の収得賞金の仕組みを読み替えたもので、各馬の「出走ライン賞金」＝全戦績の本賞金×0.5＋直近1年の分×0.5上乗せ＋直近2年のG1級の分×0.5上乗せ、で測ります。通算ではなく近況で「今の格」を表す数字で、馬のページの成績欄に表示されます。ラインは古馬G1が1億円、3歳限定G1（クラシックなど）が1,000万円。届かない馬は手動・自動・ローテーションのどれでも登録できず、理由は「賞金不足」と表示されます（ローテーション指定が見送られた場合は通知でも知らされます）。ライン未達の馬はG2・G3などの前哨戦で稼ぐのが仕事になり、ラインを超えた実績馬はG1へ直行する、という本物に近い振る舞いになります。海外のG1にはラインはなく、従来どおり国内重賞での勝利か3着以内が関門です。ラインに届かない馬にも、その開催1回限りの「抽選」があります（当選率20%）。当選すると通知が出て、その開催に限り出走できます。外れた開催には再挑戦できません。手動登録では出走登録タブの「🎲 抽選に申し込む」ボタンから、自動出走とローテーションでは登録判定のときに自動で抽選します。");
   h += sec("✈️ 海外遠征の行きやすさと欧州適性",
-    "海外のG1には「行きやすさ」が付いています（S／A／B／C／D）。日本馬の参戦・好走の実績が軸で、香港国際競走やドバイワールドカップデー、凱旋門賞などがS、ほとんど日本馬の行かないレースがC・Dです。出走登録タブとローテーション指定のリストに表示されます。自動遠征は馬ごとの「遠征方針」で決まります（おまかせの馬は実績とレベルから自動判定され、牧場全体の設定が上限になります）。行き先は日本馬が実際に行く56レースが土台で、普通は56レース全体（行きやすさA以上の条件はG1だけに付きます）、無制限だけが全レース対象です。サウジダービーとUAEダービーは前哨戦として格が下げてあり、重賞・リステッドで3着以内（OPは勝利）に入った馬のうち、海外適性○か輸送○のある馬（どちらも未確定の場合はスタッフ予想が○でも可）が自動遠征の対象になります。そのうち海外適性○の馬と、無敗の馬、リステッド・Jpn重賞を勝った馬は優先組として、ダービーの直前2週は他のレースを自動で入れずに送ります。サウジダービーを勝った馬は、そのままUAEダービーへ直行します。ダート三冠の脚（羽田盃・東京ダービー）で3着以内に入った馬は、次の脚が近い間（6週以内）は自動で海外に行きません。海外を走った馬は、帰国後の国内戦まで自動出走では5週空けます（海外で走ったレースと同じ距離の国内G1で、ちょうど4週空く場合だけ例外です）。<br>各馬には隠れた「欧州適性」があります（相性欄にスタッフ予想が出ます）。欧州（イギリス・フランス・アイルランド・ドイツ・イタリア）の芝でだけ効き、○は割り引かれず、−は×0.95、✕は×0.85になります。欧州の芝を走ると確定し、✕が確定した馬は自動出走では欧州の芝を避けます。重馬場適性や障害適性と同じく、父母から受け継ぎます。<br>また各馬には「海外適性」もあります（相性欄にスタッフ予想が出ます）。海外の全レースで効き、○は×1.005、✕は×0.995と、影響はごくわずかです。海外を走ると確定し、✕が確定した馬は自動出走では遠征を避けます。父母から受け継ぎます。");
+    "海外のG1には「行きやすさ」が付いています（S／A／B／C／D）。日本馬の参戦・好走の実績が軸で、香港国際競走やドバイワールドカップデー、凱旋門賞などがS、ほとんど日本馬の行かないレースがC・Dです。出走登録タブとローテーション指定のリストに表示されます。自動遠征は馬ごとの「遠征方針」で決まります（おまかせの馬は実績とレベルから自動判定され、牧場全体の設定が上限になります）。行き先は日本馬が実際に行く56レースが土台で、普通は56レース全体（行きやすさA以上の条件はG1だけに付きます）、無制限だけが全レース対象です。サウジダービーとUAEダービーは前哨戦として格が下げてあり、重賞・リステッドで3着以内（OPは勝利）に入った馬のうち、海外適性○か輸送○のある馬（どちらも未確定の場合はスタッフ予想が○でも可）が自動遠征の対象になります。そのうち海外適性○の馬と、無敗の馬、リステッド・Jpn重賞を勝った馬は優先組として、ダービーの直前2週は他のレースを自動で入れずに送ります。サウジダービーを勝った馬は、そのままUAEダービーへ直行します。ダート三冠の脚（羽田盃・東京ダービー）で3着以内に入った馬は、次の脚が近い間（6週以内）は自動で海外に行きません。海外を走った馬は、帰国後の国内戦まで自動出走では5週空けます（海外で走ったレースと同じ距離の国内G1で、ちょうど4週空く場合だけ例外です）。<br>各馬には隠れた「欧州適性」があります（相性欄にスタッフ予想が出ます）。欧州（イギリス・フランス・アイルランド・ドイツ・イタリア）の芝でだけ効き、○は割り引かれず、−は×0.95、✕は×0.85になります。欧州の芝を走ると確定し、✕が確定した馬は自動出走では欧州の芝を避けます。重馬場適性や障害適性と同じく、父母から受け継ぎます。<br>また各馬には「海外適性」もあります（相性欄にスタッフ予想が出ます）。海外の全レースで効き、○は×1.005、✕は×0.995と、影響はごくわずかです。海外を走ると確定し、✕が確定した馬は自動出走では遠征を避けます。父母から受け継ぎます。<br>牧場設定で「遠征目標」を選ぶと、その路線に可能性のある馬（国内重賞・リステッドの実績があり、今の力がG1級に届き（レベル9以上＋能力の平均がG2級以上）、輸送○か海外○（予想込み）があり、距離が適性範囲に完全に収まり（±200の許容は見ません）、馬場・年齢条件が合う馬）に自動で目標が付きます。目標馬は長期滞在の形で前哨戦から本番まで送り込まれ、通常の自動出走・自動遠征からは外れて路線のレースだけを走ります。遠征の年間上限（G1級の回数）は目標には適用されません。三冠系の路線は、前の脚で6着以下になるとキャンペーン終了です。レース難度（イージー／ノーマル／ハード）は牧場設定で変えられ、相手の強さだけに効きます（今の強さがノーマルです）。<br>馬ごとに「専任」（欧州／米国）を設定すると、その馬の自動出走はその地域のレースだけが対象になります。専任馬のために、各地域では重賞と同じ競馬場でMaiden（未勝利）と条件戦が開催されます（その地域の重賞がある週だけ。専任でない馬は出走できません）。条件戦は勝ち上がっても何度でも出走でき、その地域の条件戦で2勝するとOP扱いとなり、国内の実績が無くてもその地域の重賞に出走できます。条件戦はハンデ戦で、実績のある馬ほど重い斤量を背負います。G1級に勝利した馬は条件戦に出走できません。");
   h += sec("🤖 自動出走とローテーション",
     "自動出走をONにした馬は、適性・クラス・体調を見て毎週自動でレースに登録されます（年間6戦ペース目標・上限7戦）。方針は「積極／慎重」、適性距離の±200m許容のON/OFFも選べます。海外遠征は馬ごとの遠征方針（消極的／普通／積極的／無制限、おまかせは自動判定）で自動化の範囲が変わり、既定では手動のみです。<br>ローテーションは「どのレースに出すか」の指定です。指定した馬は指定レースにだけ自動登録され、毎年繰り返されます（各馬のページから設定）。指定がある馬は自動出走の対象外になりますが、手動登録はいつでも可能で、指定以外のレースにも出走できます。<br>指定には「1回限り」も選べます（直近の開催1回だけで、終わると自動で外れます）。<br>重賞を勝つと、翌年の同じレース・三冠の残りの脚・トライアルの本番などに「優先候補」が付きます。候補は固定の指定ではなく、開催週にその時の適性（調教で伸びた分も含みます）・レベル・間隔・疲労で改めて判断され、自動出走の中で優先されます。週を過ぎると消えます。トライアル（弥生賞→皐月賞、青葉賞→日本ダービー、ヒヤシンスS→UAEダービーなど）を勝つと本番の優先候補が付きます。海外の本番は適性内に加えて通算賞金1億円以上の馬だけが対象ですが、サウジダービーとUAEダービーは OP・リステッド・Jpn重賞の勝ちで候補が付きます。<br>G1については、残っている適性内のG1全部のぶんの出走枠を確保するように前哨戦を間引きます（G1自身は枠の確保では止まらず、年間上限だけが効きます）。馬場については、重賞は ○ の馬場のレースだけが自動の対象です（−の馬場の重賞は構想に入りません）。重賞を勝ったことのある馬場がある馬は、その馬場の重賞が候補にある週はそちらを優先します（両馬場で勝っていれば縛りません）。条件戦では ○ の馬場を優先しつつ、− の馬場も代替として使います。また、前走と違う馬場のレースは少し後回しになるので、芝・ダートを行き来するローテにはなりにくくなっています。");
   h += sec("💕 繁殖と配合",
@@ -8354,6 +8663,12 @@ function openHorse(id){
       + "<option value=''" + (h.expPolicy==null ? " selected" : "") + ">おまかせ（現在：" + (effectiveExpTier(h) || "行かない") + "）</option>"
       + ["消極的","普通","積極的","無制限"].map(p=>"<option value='"+p+"'" + (h.expPolicy===p ? " selected" : "") + ">" + p + "</option>").join("")
       + "</select><span class='sub'>自動出走での海外遠征の方針です。おまかせの馬は実績とレベルから自動で段が決まり、牧場全体の遠征設定が上限になります。馬ごとに設定した場合は、その上限を超えても設定どおりになります</span></div>";
+    /* 専任（項目299）：地域を指定すると、その馬の自動出走はその地域だけが対象になる */
+    actions += "<div class='flex' style='margin:6px 0;'><label>専任：</label><select id='dedSel'>"
+      + "<option value=''" + (h.dedicated==null ? " selected" : "") + ">なし</option>"
+      + ["欧州","アメリカ"].map(p=>"<option value='"+p+"'" + (h.dedicated===p ? " selected" : "") + ">"+p+"専任</option>").join("")
+      + "</select><span class='sub'>専任にすると、その馬の自動出走はその地域のレースだけが対象になります。その地域では重賞と同じ競馬場でMaiden（未勝利）と条件戦が開かれ、専任馬だけが出走できます。条件戦は勝ち上がっても何度でも出走でき、地域の条件戦で2勝するとOP扱いでその地域の重賞にも出られます</span></div>";
+    if(h.ovTarget){ const _ovr = ovRouteById(h.ovTarget.route); if(_ovr) actions += "<div class='flex' style='margin:6px 0;'><label>遠征目標：</label><span>🎯 " + _ovr.name + "（" + h.ovTarget.year + "年）</span><span class='sub'>牧場設定の目標路線です。この馬は通常の自動出走・遠征から外れ、路線のレースだけを走ります</span></div>"; } /* 項目298 */
     /* 引退方針（v3.1）：まったりモードの自動引退で使う方針。牧場既定＋馬ごと上書き（autoPolicy と同型） */
     actions += "<div class='flex' style='margin:6px 0;'><label>引退方針：</label><select id='retirePolicySel'>"
       + "<option value=''"+(h.retirePolicy==null?" selected":"")+">既定（"+(S.retirePolicyDefault==="comment"?"コメントまで粘る":"そのまま引退")+"）</option>"
@@ -8464,6 +8779,7 @@ function openHorse(id){
   const ars = $("#autoRotSel"); if(ars) ars.onchange = () => { h.autoRot = ars.value==="" ? null : parseInt(ars.value, 10); save(); };
   const aps = $("#autoPolicySel"); if(aps) aps.onchange = () => { h.autoPolicy = aps.value==="" ? null : aps.value; save(); };
   const eps = $("#expPolicySel"); if(eps) eps.onchange = () => { h.expPolicy = eps.value==="" ? null : eps.value; save(); render(); }; /* 項目260 */
+  const dds = $("#dedSel"); if(dds) dds.onchange = () => { h.dedicated = dds.value==="" ? null : dds.value; save(); render(); }; /* 項目299：専任地域 */
   const arps = $("#autoRangePlusSel"); if(arps) arps.onchange = () => { h.autoRangePlus = arps.value==="" ? null : arps.value==="on"; save(); };
   const jas = $("#jumpAutoSel"); if(jas) jas.onchange = () => { h.jumpAuto = jas.value==="on"; save(); }; /* v5.1 */
   const jps = $("#jockeyPrefSel"); if(jps) jps.onchange = () => { h.jockeyPref = jps.value || null; save(); openHorse(h.id); }; /* v7.0 */
@@ -8635,6 +8951,6 @@ $("#importFile").onchange = (ev) => {
 $("#horseModal").onclick = e => { if(e.target.id==="horseModal") e.target.style.display="none"; };
 boot();
 </script>
-<footer>競馬シミュレーター（趣味） v8.15.2</footer>
+<footer>競馬シミュレーター（趣味） v8.16</footer>
 </body>
 </html>
