@@ -1565,9 +1565,10 @@ function expandLimit(key, label){
   topic("🏗 " + label + "の上限を " + S[key] + " 頭に拡張しました（" + man(cost) + "）");
   save(); render();
 }
-/* まったり用：資金に余裕があるとき、自動購入トグルの一環として上限を少しずつ拡張する（月1回・拡張後も5億円は残す） */
+/* まったり用：資金に余裕があるとき、専用トグル「頭数上限の自動拡張」がONなら上限を少しずつ拡張する（月1回・拡張後も5億円は残す）。
+   項目307：従来は自動購入（buy）トグルに従属してオンオフが無かったのを、独立トグル（limit）に分離した */
 function autoExpandLimits(){
-  if(!autoActive() || !(S.mattari && S.mattari.auto && S.mattari.auto.buy)) return;
+  if(!autoActive() || !(S.mattari && S.mattari.auto && S.mattari.auto.limit)) return;
   if(S.funds < 100000) return;
   const mc = mareLimitOf(), dc = debutLimitOf();
   if(mc >= LIMIT_MAX && dc >= LIMIT_MAX) return;
@@ -1983,7 +1984,7 @@ function initState(){ invalidateIdx(); /* v7.6 */
    自動ローテーション＝runRace 内、贈呈馬＝advanceWeek 内）が担う。
    auto の各トグルは個別に ON/OFF でき、ON にする際は必ず設定モーダルを開く */
 function mattariDefault(){
-  return { on:false, speed:4, paused:false, untilYear:null, auto:{ entry:true, retire:true, mate:true, cull:true, train:true, rotation:true, gift:true, sell:true, buy:true, auction:true, facility:false } }; /* 項目276：施設の自動強化は既定OFF */
+  return { on:false, speed:4, paused:false, untilYear:null, auto:{ entry:true, retire:true, mate:true, cull:true, train:true, rotation:true, gift:true, sell:true, buy:true, auction:true, limit:true, facility:false } }; /* 項目276：施設の自動強化は既定OFF／項目307：頭数上限の自動拡張は既定ON（従来の buy 連動時の挙動と同じ） */
 }
 function mattariOn(){ return !!(typeof S!=="undefined" && S && S.mattari && S.mattari.on); }
 /* スキップ中の自動処理（v3.2・オーナー委任で AI 決定）：かんたんスキップ／指定スキップで
@@ -1993,7 +1994,7 @@ function mattariOn(){ return !!(typeof S!=="undefined" && S && S.mattari && S.ma
 function autoActive(){ return mattariOn() || !!(typeof S!=="undefined" && S && S._skipAuto); }
 /* まったり設定モーダル：すべてのオート操作を個別に ON/OFF できる（オーナー指定）。
    ON にする際と、ヘッダーの「まったり設定」からいつでも開ける。変更は即 S.mattari.auto へ保存 */
-const MATTARI_AUTO_LABELS = [["entry","自動出走"],["retire","自動引退"],["mate","自動種付け"],["cull","自動淘汰（繁殖牝馬）"],["train","自動調教"],["rotation","自動ローテーション"],["gift","贈呈馬の自動受け入れ"],["sell","自動売却（頭数上限の超過分）"],["buy","自動購入（セール牝馬）"],["auction","自動購入（若馬セリ）"],["facility","施設の自動強化"]]; /* v3.4：buy を追加（牝系飽和対策の外部流入）／項目276：facility を追加 */
+const MATTARI_AUTO_LABELS = [["entry","自動出走"],["retire","自動引退"],["mate","自動種付け"],["cull","自動淘汰（繁殖牝馬）"],["train","自動調教"],["rotation","自動ローテーション"],["gift","贈呈馬の自動受け入れ"],["sell","自動売却（頭数上限の超過分）"],["buy","自動購入（セール牝馬）"],["auction","自動購入（若馬セリ）"],["limit","頭数上限の自動拡張"],["facility","施設の自動強化"]]; /* v3.4：buy を追加（牝系飽和対策の外部流入）／項目276：facility を追加／項目307：limit を追加（自動拡張の独立トグル） */
 function openMattariSettings(){
   const box = $("#mattariModalBox"), modal = $("#mattariModal");
   if(!box || !modal) return;
@@ -2450,6 +2451,7 @@ function migrateV029(){ reduceClosedDetails(); /* 項目291：既存セーブの
   if(S.mattari && S.mattari.auto && S.mattari.auto.buy == null) S.mattari.auto.buy = true;
   if(S.mattari && S.mattari.auto && S.mattari.auto.auction == null) S.mattari.auto.auction = true; /* v8.3：旧セーブのまったり設定に若馬セリ自動購入の既定（ON）を補う */ /* v3.4：旧セーブのまったり設定に自動購入の既定（ON）を補う */
   if(S.mattari && S.mattari.auto && S.mattari.auto.facility == null) S.mattari.auto.facility = false; /* 項目276：旧セーブのまったり設定に施設の自動強化の既定（OFF）を補う */
+  if(S.mattari && S.mattari.auto && S.mattari.auto.limit == null) S.mattari.auto.limit = !!S.mattari.auto.buy; /* 項目307：頭数上限の自動拡張の既定は、従来従属していた自動購入トグルの現在値を引き継ぐ（読み込みで挙動を変えない） */
   if(S.horses) for(const h of S.horses){ /* v3.4：繁殖入りの起点が無い旧セーブの牝馬は、初仔の前年（無ければ今年）で補う */
     if(h.status==="broodmare" && h.breedingSince == null){ const fy = mareFirstFoalYear(h); h.breedingSince = fy != null ? fy - 1 : S.year; }
   }
@@ -7118,7 +7120,7 @@ function viewManual(){
   h += sec("🏆 殿堂入り",
     "殿堂入りは、引退済みで <b>生涯賞金15億円以上</b>、または <b>G1（JpnI・海外G1含む）5勝以上</b> のどちらかを満たした馬です。牧場で初めて重賞を勝った馬と初めてG1を勝った馬は、条件にかかわらず殿堂入りします。<b>日本ダービーを勝った馬は、初制覇でなくても全員が称号「牧場の優駿」を得て殿堂入りします</b>。<b>三冠（クラシック三冠・ダート三冠）を達成した馬も、称号「三冠王」を得て殿堂入りします</b>（牝馬三冠・春古馬三冠・秋古馬三冠は三冠としては扱いません）。年表タブに殿堂馬が並びます。条件を満たさなくても、引退した馬のページや年末の引退確認から任意で殿堂入りさせることもできます（取り消しも可能で、任意の殿堂馬は詳細も無期限で残ります）。殿堂の下には「牧場記録」があり、賞金王・最多勝・G1級最多勝・最多出走・最多連勝・1走の最高賞金・最高齢勝利・障害最多勝の歴代記録が残ります。");
   h += sec("🌙 まったりモード",
-    "週がタイマーで自動的に進む観賞モードです。速度は4段階（ゆっくり10秒／ふつう4秒／はやい1.5秒／かなり早い0.5秒、1週あたり）。自動の仕組みは9種類（出走／引退／種付け／売却（間引き）／調教／ローテーション／贈呈の受け取り／売却（超過分）／購入）あり、個別にON/OFFできます。オート調教は、苦手な馬場がある馬にはその馬場のメニューを、無い馬には坂路を付けます。期間指定のスキップ中も、まったりの設定に沿って自動処理が働きます。まったり設定の「何年まで回す」に年を入れておくと、その年の年初で自動的に止まります（止まると設定は解除されます）。");
+    "週がタイマーで自動的に進む観賞モードです。速度は4段階（ゆっくり10秒／ふつう4秒／はやい1.5秒／かなり早い0.5秒、1週あたり）。自動の仕組みは個別にON/OFFできます（自動出走／自動引退／自動種付け／自動淘汰／自動調教／自動ローテーション／贈呈馬の自動受け入れ／自動売却（超過分）／自動購入（セール牝馬・若馬セリ）／頭数上限の自動拡張／施設の自動強化）。オート調教は、苦手な馬場がある馬にはその馬場のメニューを、無い馬には坂路を付けます。期間指定のスキップ中も、まったりの設定に沿って自動処理が働きます。まったり設定の「何年まで回す」に年を入れておくと、その年の年初で自動的に止まります（止まると設定は解除されます）。");
   h += sec("🌟 素質馬（二つ名）",
     "生まれた産駒のうち、ごくまれに（1%）生まれつきの二つ名を持つ「素質馬」がいます。誕生時にトピックでお知らせし、馬のページと各リストに 🌟『二つ名』と出ます。馬一覧の絞り込み「素質馬のみ」でも探せます。二つ名ごとに授かる強みが違い、遺伝はしません。<br>・<b>天才</b>：全ての素質に恵まれます<br>・<b>疾風</b>：スピードの素質に恵まれます<br>・<b>千里馬</b>：スタミナの素質に恵まれます<br>・<b>鉄心</b>：根性の素質に恵まれます<br>・<b>重馬場の鬼</b>：重・不良の馬場でこそ真価を発揮します<br>・<b>馬場知らず</b>：馬場状態に左右されません<br>・<b>鉄馬</b>：故障しにくく、輸送の疲れも半分です<br>・<b>豪脚</b>：末脚の切れ味が自慢です<br>・<b>逃げ切り名人</b>：逃げ・先行でしぶとい脚を使えます<br>・<b>万能</b>：どの脚質でも平均以上に走れます<br>・<b>大駆け</b>：人気薄のときにこそ燃えます<br>・<b>タフガイ</b>：疲れにくく、状態も崩しにくいです<br>・<b>仔出しの良さ</b>：繁殖で受胎しやすい体質です<br>・<b>稀代のジャンパー</b>：距離適性に関係なく障害競走で真価を発揮します（平地では実力が割り引かれます）");
   h += sec("🧬 馬特性（v6.0）",
@@ -9001,6 +9003,6 @@ $("#importFile").onchange = (ev) => {
 $("#horseModal").onclick = e => { if(e.target.id==="horseModal") e.target.style.display="none"; };
 boot();
 </script>
-<footer>競馬シミュレーター（趣味） v1.00.1</footer>
+<footer>競馬シミュレーター（趣味） v1.00.2</footer>
 </body>
 </html>
