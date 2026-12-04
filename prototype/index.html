@@ -511,12 +511,9 @@ const SAVE_KEY = "nkc_whc_keiba_proto_v9"; // v3.0 世代交代：新セーブ�
 let S = null;
 /* 自動命名の語彙（v3.0で拡張、項目309でAI生成候補を機械チェックのうえ再拡張）：前専用／後ろ専用／両用の3プール。語彙は実在馬名から冠名を除いた要素を中心に採集（ディープインパクト→ディープ＋インパクト、ステイゴールド→ゴールド等）。
    同じ語は1つの名前に1回だけ（namePairValid：前＝後、および「ノ＋前」の形を禁止） */
-const FOAL_FRONT = ["ハル","リク","アンズ","フジ","タケ","マツ","ウメ","スーパー","グランド","スピード","ノース","グラン","ジャングル","サッカー","ギャロップ","ファイン","スイープ","クロノ","セント","ライン","ウイニング","ブエナ","ライス","イナリ","オグリ","タップ","マンハッタン","サイレンス","メロディー","ラブ","クリスタル","エスポワール","サンシャイン","エターナル","グロリアス","マグナ","プリマ","ワイルド","ロイヤル","ミスター","ドクター","キャプテン","ハッピー","ラッキー","スマート","クイック","ラピッド","シャープ","ボールド","マイティ","パワフル","グレート","ベスト","プライム","プレミア","エリート","ノーブル","リーガル","ジェントル","フェアリー","フレッシュ","ピュア","クリア","スプリーム","アルティマ","オメガ","アルファ","ゼータ","シグマ","パラゴン","エピック","ミシカル","マーベラス","ルミナス","ビビッド","フィアレス","ディバイン","ホーリー","ブレスト","サブライム","エバー","トゥルー","オネスト","シャイニー","バーニング","ソニック","ハイパー","ウルトラ","メガ","ギガ","マキシマム","ミニマム","オプティマ","ヴィクター","ヒーロー","プリンス","プリンセス","デューク","バロン","ナイト","エクセル","プレミアム","スターダム"];
-const FOAL_BOTH = ["ユキ","ソラ","カゼ","ホシ","ツキ","ウミ","ヒカリ","モモ","ゴールド","ブラック","スカイ","ムーン","ハート","ライト","ドリーム","ソウル","レモン","キセキ","ユメ","ハナ","ツバサ","ナミ","アメ","ブレイブ","スノー","サマー","ウィンター","スプリング","オータム","ソレイユ","ベル","ルージュ","ノワール","シエル","ブラン","ステラ","ルクス","アウラ","ルナ","ソル","テラ","アクア","ノヴァ","ミドリ","アカネ","スミレ","ツバキ","ユリ","キク","ラン","フヨウ","アジサイ","サザンカ","ミスト","フォグ","デュー","フロスト","アイス","ストーン","リーフ","ウッド","サンド","パイン","オーク","メープル","チェリー","ピーチ","プラム","ベリー","グレープ","オリーブ","バジル","ミント","ローズ","リリー","デイジー","アイリス","ジャスミン","ペタル","ブルーム","スプラウト","ハーブ","シード","アサヒ","サクラ","アオイ","カエデ","コスモ","グリッター","スパークル","フレイム","ブレイズ","サイクロン","タイフーン","ハリケーン","モンスーン","テンペスト","ミラージュ","エクリプス","コメット","メテオ","ユニコーン","ペガサス","グリフォン","ドラゴン","ケルベロス","キメラ","ワイバーン","クラーケン","セイレーン","ハーピー","カスケード","ラグーン","デルタ","オアシス","サバンナ","ツンドラ","キャニオン","バレー","ピーク","リッジ","クレスト","サミット","プラトー","クラウン","ティアラ","オーブ","シールド","スピア","ランス","ブレード","アンカー","コンパス","ランタン","トーチ","ビーコン","ハーバー","レガシー","カルマ","フェイト","ゼニス","ポピー","ヒナゲシ","スイセン","アネモネ","ビオラ","パンジー","シクラメン","クレマチス","フリージア","ガーベラ","ダリア","ヒヤシンス","スズラン","タンポポ","ナデシコ","キキョウ","アサガオ","ツル","カモメ","チドリ","ヒバリ","ウグイス","ツバメ","ハヤブサ","フクロウ","コンドル","ペリカン","フラミンゴ","クジャク","オーロラ","ブリザード","アバランチ","ツナミ","ネビュラ","コロナ","ダイヤ","パール","ルビー","トパーズ","オパール","アンバー","シトリン","ガーネット","アメジスト","エメラルド","サファイア","ジェイド","クォーツ","オニキス","ターコイズ","ラピス","マラカイト","シルバー","ブロンズ","コッパー","プラチナ","チタン","クリムゾン","マゼンタ","シアン","インディゴ","セピア","アイボリー","ベージュ","カーキ","ネイビー","コーラル","サーモン","マルーン","フィヨルド","アトール","マグマ","ガイザー","クレバス","モレーン","バナー","ペナント","リボン","ロゼット","メダル","トロフィー","チャリス","タリスマン","ルーン","エンブレム"];
-const FOAL_BACK = ["ノカゼ","ノヒカリ","ノソラ","ダンサー","ランナー","クイーン","キング","スター","アロー","ストーム","リバー","マウンテン","フィールド","ブライト","グローリー",
-"ノユメ","ノハナ","ノツキ","ノホシ","ノウミ","ノユキ","ノナミ","ノアメ",
-"インパクト","シップ","クライ","オペラ","ブライアン","フラッシュ","サムソン","ファルコン","ルドルフ","テイオー","ブルボン","キャップ","クロス","クリーク","ワン","マックイーン","シャワー","ボーイ","ポイント","スキー","ベガ","ハヤヒデ","チケット","ロード","タキオン","ロブロイ","ダンス","パートナー","グルーヴ","アマゾン","ドーベル","スカーレット","ビスタ","ディザイア","ドンナ","レコルト","パンドラ","ライラック","アイ","アレグリア","タクト","ジェネシス","ホルダー","テソーロ","レーベン","ボンド","レーン","カフェ","ポケット","タイド","ヘイロー","ウィーク","ワンダー","パサー","シャトル","ラブリイ","ゼファー","パーク","ウイナー","ヘリオス","ムテキ","ジョージ","ホーク","ミラクル","プレンティ","ギムレット","ジャスティス","モーション","ローレル","フクキタル","ドトウ","シャカール","サンダー","ファラオ","トロイ","スターズ","バクシンオー","ジャーニー",
-"ボヌール","ルミエール","エトワール","アムール","ジョワ","クレール","フルール","レーヴ","シャンス","エタニティ","フォーエバー","トゥルース","プレシャス","ビューティ","プロミス","ウィッシュ","フェイス","グレイス","プライド","ソング","ハーモニー","メモリー","ストーリー","レインボー","サンセット","ブリーズ","ウェーブ","フォルテ","アニマ","パクス","レクス","アストラ","ヴィータ","フェリクス","ノクターン","セレナーデ","ラプソディ","シンフォニー","カデンツァ","バラード","ワルツ","タンゴ","サンバ","ルンバ","フラメンコ","ボレロ","ポルカ","マズルカ","スフィンクス","ステップ","パンパス","セプター","サーベル","レイピア","カトラス","ハルバード","トライデント","キャンドル","ヘリテージ","デスティニー","アペックス","ピナクル","ホライゾン","エピローグ","プロローグ","モノローグ","エレジー","オード","ソネット","レクイエム","オラトリオ","カンタータ","フーガ","プレリュード","セレモニー","リチュアル","カーニバル","ガラ","バンケット","フィエスタ","パレード","キャラバン","エクソダス","オデッセイ","サーガ","レジェンド","ミソロジー","フォークロア","アーカイブ","クロニクル","メモワール","ダイアリー","クエスト","ミッション","トリビュート","オマージュ","アセンション","パラダイス","エリシウム","ユートピア","エデン","ヘイヴン","リトリート","ヴァルハラ","オリンポス","アスガルド","エルドラド","カメロット","アヴァロン","アルマナック","アトラス","エンチャント","コーラス","アンサンブル","アンコール","フィナーレ","スタッカート","レガート","グリッサンド","アルペジオ","トレモロ","ビブラート","フェニックス"];
+const FOAL_FRONT = ["ハル","リク","アンズ","フジ","タケ","マツ","ウメ","スーパー","グランド","スピード","ノース","グラン","ジャングル","サッカー","ギャロップ","ファイン","スイープ","クロノ","セント","ライン","ウイニング","ブエナ","ライス","イナリ","オグリ","タップ","マンハッタン","サイレンス","メロディー","ラブ","クリスタル","エスポワール","サンシャイン","エターナル","グロリアス","マグナ","プリマ","ワイルド","ロイヤル","ミスター","ドクター","キャプテン","ハッピー","ラッキー","スマート","クイック","ラピッド","シャープ","ボールド","マイティ","パワフル","グレート","ベスト","プライム","プレミア","エリート","ノーブル","リーガル","ジェントル","フェアリー","フレッシュ","ピュア","クリア","スプリーム","アルティマ","オメガ","アルファ","ゼータ","シグマ","パラゴン","エピック","ミシカル","マーベラス","ルミナス","ビビッド","フィアレス","ディバイン","ホーリー","ブレスト","サブライム","エバー","トゥルー","オネスト","シャイニー","バーニング","ソニック","ハイパー","ウルトラ","メガ","ギガ","マキシマム","ミニマム","オプティマ","ヴィクター","ヒーロー","プリンス","プリンセス","デューク","バロン","ナイト","エクセル","プレミアム","スターダム","アーダント","ゼラス","シマリング","ラストラス","スタニング","ブレスレス","エンドレス","タイムレス","エイジレス","ペインレス","フローレス","マーシレス","ルースレス","ケアレス","ポジティブ","アクティブ","エンペラー","ソブリン","モナーク","スルタン","カイザー","ツァー","ラージャ","パラディン","センチネル","レンジャー","スカウト","パイオニア","ヘラルド","エンボイ","セレーン","トランキル","プラシッド","ハルシオン","オーロラル","ルナール","ソラール","シデラル","コズミック","アストラル","エーテル","エリシアン","ディヴィヌ","エニグマ","ミステール","オラクル","ゴゾ","シワ","タバ","ギリ","クタ","カイ","アルー","マレ","ヤテ","ギゾ","オモ","タナ","バレ","ラム","モシ","ナタ","キト","サパ","フエ","ケップ","パイ","タオ","イポー","ラワ","デサル","ウブド","エンデ","ロテ","クパン","バンダ","ソロン","ビアク","ハンピ","バダミ","ゴア","バガ","パタン","エッラ","ガッレ","チラウ","ウルル","テカポ","ワナカ","タウポ","タヒチ","ニウエ","エウア","サモア","リフー","タンナ","サント","ガウア","ムンダ","ツバル","ナウル","パラオ","ヤップ","エリモ","アポイ","トマム","ニセコ","ルスツ","キロロ","フラノ","ビエイ","ラウス","ウトロ","カプリ","ロドス","マルタ","イビサ","クレタ","ルチル","イオウ","セレン","テルル","ウンモ","レオ","ムスカ","アプス","ルプス","ノルマ","エリス","セレス","パラス","ベスタ","カロン","ニクス","サイフ","ゾスマ","メラク","ショール","ハウイン","ジルコン","トルマリン","スフェーン"];
+const FOAL_BOTH = ["ユキ","ソラ","カゼ","ホシ","ツキ","ウミ","ヒカリ","モモ","ゴールド","ブラック","スカイ","ムーン","ハート","ライト","ドリーム","ソウル","レモン","キセキ","ユメ","ハナ","ツバサ","ナミ","アメ","ブレイブ","スノー","サマー","ウィンター","スプリング","オータム","ソレイユ","ベル","ルージュ","ノワール","シエル","ブラン","ステラ","ルクス","アウラ","ルナ","ソル","テラ","アクア","ノヴァ","ミドリ","アカネ","スミレ","ツバキ","ユリ","キク","ラン","フヨウ","アジサイ","サザンカ","ミスト","フォグ","デュー","フロスト","アイス","ストーン","リーフ","ウッド","サンド","パイン","オーク","メープル","チェリー","ピーチ","プラム","ベリー","グレープ","オリーブ","バジル","ミント","ローズ","リリー","デイジー","アイリス","ジャスミン","ペタル","ブルーム","スプラウト","ハーブ","シード","アサヒ","サクラ","アオイ","カエデ","コスモ","グリッター","スパークル","フレイム","ブレイズ","サイクロン","タイフーン","ハリケーン","モンスーン","テンペスト","ミラージュ","エクリプス","コメット","メテオ","ユニコーン","ペガサス","グリフォン","ドラゴン","ケルベロス","キメラ","ワイバーン","クラーケン","セイレーン","ハーピー","カスケード","ラグーン","デルタ","オアシス","サバンナ","ツンドラ","キャニオン","バレー","ピーク","リッジ","クレスト","サミット","プラトー","クラウン","ティアラ","オーブ","シールド","スピア","ランス","ブレード","アンカー","コンパス","ランタン","トーチ","ビーコン","ハーバー","レガシー","カルマ","フェイト","ゼニス","ポピー","ヒナゲシ","スイセン","アネモネ","ビオラ","パンジー","シクラメン","クレマチス","フリージア","ガーベラ","ダリア","ヒヤシンス","スズラン","タンポポ","ナデシコ","キキョウ","アサガオ","ツル","カモメ","チドリ","ヒバリ","ウグイス","ツバメ","ハヤブサ","フクロウ","コンドル","ペリカン","フラミンゴ","クジャク","オーロラ","ブリザード","アバランチ","ツナミ","ネビュラ","コロナ","ダイヤ","パール","ルビー","トパーズ","オパール","アンバー","シトリン","ガーネット","アメジスト","エメラルド","サファイア","ジェイド","クォーツ","オニキス","ターコイズ","ラピス","マラカイト","シルバー","ブロンズ","コッパー","プラチナ","チタン","クリムゾン","マゼンタ","シアン","インディゴ","セピア","アイボリー","ベージュ","カーキ","ネイビー","コーラル","サーモン","マルーン","フィヨルド","アトール","マグマ","ガイザー","クレバス","モレーン","バナー","ペナント","リボン","ロゼット","メダル","トロフィー","チャリス","タリスマン","ルーン","エンブレム","リス","タヌキ","キツネ","ウサギ","イノシシ","イタチ","カワウソ","ビーバー","ラクーン","スカンク","モグラ","コウモリ","ハリネズミ","ヤマアラシ","アルマジロ","アリクイ","ナマケモノ","カピバラ","フェネック","サーバル","カラカル","オセロット","ジャガー","ピューマ","リンクス","チーター","ヒョウ","トラ","ライオン","キリン","シマウマ","バイソン","ヤク","ラマ","アルパカ","グアナコ","アンゴラ","ペンギン","エナガ","コマドリ","ノゴマ","マンボウ","デメニギス","サンマ","イワシ","タイ","ヒラメ","カレイ","アンコウ","フグ","マグロ","カツオ","ハマチ","カンパチ","イサキ","メジナ","イシダイ","クエ","アイナメ","カサゴ","メバル","ユウヤケ","アサヤケ","タソガレ","アカツキ","シノノメ","レイメイ","ライウ","ユウダチ","シグレ","スコール","ガスト","ミストラル","シロッコ","フェーン","トルネード","ヘイル","スリート","クエーサー","シリウス","カノープス","プロキオン","アンタレス","スピカ","レグルス","ポルックス","カストル","デネブ","アルタイル","リゲル","アルゴル","オリオン","カシオペア","マリン","コバルト","セルリアン","カーマイン","ピオニー","マグノリア","セージ","タイム","ネロリ","パチュリ","ゼラニウム","シダー","ハープ","チェロ","オーボエ","ファゴット","サックス","ホルン","チューバ","コルネット","ハーモニカ","ピアノ","チェンバロ","オルガン","マリンバ","シロフォン","コンガ","ボンゴ","ジャンベ","カホン","ティンパニ","バニラ","シナモン","カカオ","コーヒー","ラテ","モカ","キャラメル","プラリネ","ヌガー","マシュマロ","マカロン","エクレア","タルト","ガトー","バゲット","ワッフル","パンケーキ","ドーナツ","マフィン","スコーン","セコイア","バオバブ","ユーカリ","アカシア","ミモザ","カウリ","サルビア","ランタナ","ベゴニア","コリウス","ホスタ","ギボウシ","アスチルベ","ヒューケラ","バジリスク","ヒュドラ","シルフ","ノーム","ゴブリン","コボルト","ピクシー","スプライト","ウィスプ","エルフ","ドワーフ","トロール","オーガ","ゴーレム","ヘマタイト","パイライト","ガレーナ","シナバー","アズライト","スピネル","コランダム","ベリル","ラリマー","スギライト","デューン","イスムス","サンドバー","カルデラ","クレーター","ラハール","スコリア","テフラ","ローム","エスカー","ケーム","バレエ","ハチドリ","カワセミ","ヤマセミ","オオハシ","サバ","ブリ","アジ","ジルコニア","チタナイト","パイロープ","メラナイト","パパラチア","ルベライト","ドラバイト","エルバイト","ミザール","アルコル","アリオト","ドゥベー","フェクダ","メグレズ","アルカイド","デネボラ","シェリアク","ポラリス","トゥバン","エダシク","アルタイス","ラスタバン","エルタニン","アルラキス","ケフェウス","ペルセウス","ヘラクレス","ケートス","エリダヌス","アリエス","タウルス","ジェミニ","カンサー","ヴィルゴ","リーブラ","ピスケス","キグナス","ライラ","アクイラ","サジッタ","ラケルタ","レプス","コルンバ","オクタンス","セドナ","マケマケ","ハウメア","ヒギエア","プルートー","トリトン","プロテウス","プレアデス","ヒアデス","アルニラム","アルニタク","ミンタカ","スコーピオ","ドルフィン","イライト","クロライト","ギブサイト","ベーマイト","ゲータイト","アナターゼ","アパタイト","モナザイト","ゼノタイム","バライト","ジプサム","ハライト","シルバイト","ボラックス","カイナイト","ビスマス","アンチモン","チョウセキ","コクエン","サニディン","アンデシン","ネフェリン","ノゼアン","ラズライト","ロイサイト","ゼオライト","ドロマイト","シデライト","ブハラ","ヒヴァ","ヌクス","フェルガナ","オシ","ビシュケク","アルマトイ","タシケント","メルヴ","ニサ","パミール","ワハン","カラコル","ソンクル","イシククル","ムルガブ","ホログ","ペトラ","ワディラム","パルミラ","ビブロス","ティール","シドン","アレッポ","ダマスカス","サナア","シバーム","ソコトラ","マスカット","サラーラ","ニズワ","アルウラ","ヘグラ","フェズ","メクネス","シャウエン","メルズーガ","ザゴラ","トドラ","ダデス","タンジェ","テトゥアン","アシラー","ララシュ","サフィ","アスワン","ルクソール","ダハブ","ハルガダ","ジブチ","アサル","タジュラ","アスマラ","マッサワ","ラリベラ","ゴンダール","アクスム","ハラール","ダナキル","エルタアレ","シミエン","ジンカ","モンバサ","ワタム","ディアニ","ザンジバル","ペンバ","アルーシャ","マニャラ","エヤシ","カサネ","マウン","カラハリ","ナミブ","エトーシャ","キンバリー","マプト","トフォ","バザルート","イニャカ","ノシベ","イファティ","モロンダバ","イサロ","アタカマ","ウユニ","ラパス","ポトシ","スクレ","クスコ","ピサック","チンチェロ","マラス","モライ","アレキパ","コルカ","プーノ","イキトス","パタゴニア","ガラパゴス","クエンカ","バーニョス","ミンド","オタバロ","コトパクシ","キロトア","マナウス","レティシア","イグアス","サルタ","フフイ","ウマワカ","ティルカラ","カファヤテ","メンドーサ","ミコノス","アマルフィ","ポジターノ","ラヴェッロ","コトル","モスタル","オフリド","ベラト","メテオラ","ザキントス","レフカダ","パクソス","イサカ","キティラ","ケルキラ","スコペロス","スキアトス","アロニソス","サモス","イカリア","パトモス","レロス","カリムノス","シミ","ティロス","ニシロス","シフノス","セリフォス","ミロス","キモロス","アモルゴス","ナクソス","パロス","シロス","ティノス","アンドロス","ケア","キトノス","エヴィア","スキロス","レスボス","ヒオス","リムノス","タソス","キプロス","シチリア","コルシカ","メノルカ","テネリフェ","ラパルマ","ラゴメラ","アゾレス","マデイラ","ファロ","ラゴス","ポルト","コインブラ","シントラ","オビドス","エヴォラ","ブラガ","アヴェイロ","ナザレ","ペニシェ","エリセイラ","カスカイス","コンポルタ","センヤ","トロムソ","アルタ","キルケネス","フェロー","オークニー","アイラ","ジュラ","ワッハウ","テルチ","オロモウツ","プルゼニ","ユーコン","デナリ","カトマイ","ケナイ","スワード","バルデス","シトカ","ケチカン","ジュノー","バンフ","ヨーホー","イカルイト","ドーソン","ブライス","ザイオン","アーチーズ","タオス","サンタフェ","マルファ","サニベル","カプティバ","アメリア","アカディア","カムデン","モントーク","ナイアガラ","タホ","ヨセミテ","ピナクルズ","ラホヤ","モントレー","カーメル","ビッグサー","ユリーカ","アーケータ","バンドン","ベンド","ウォロワ","バガン","インレー","マンダレー","バゴー","パアン","タトン","シポー","ラシオ","カロー","タチレク","ホイアン","ダラット","ムイネー","フーコック","コンダオ","ハロン","ニンビン","クイニョン","コントゥム","ニャチャン","ヴンタウ","カントー","カマウ","カンポット","ココン","クラチェ","バンルン","パクベン","タケーク","チェンマイ","スコータイ","アユタヤ","ホアヒン","クラビ","ランタ","パンガン","サムイ","シミラン","スリン","ペナン","レダン","ティオマン","カパス","メルシン","マラッカ","ランカウイ","クダッ","センポルナ","マブール","カパライ","シパダン","サンダカン","タビン","ウルワツ","チャングー","サヌール","ジンバラン","アメッド","シデメン","ロビナ","ロンボク","センギギ","スンバ","スンバワ","ルテン","バジャワ","マウメラ","アロール","ティモール","タニンバル","パプア","ワイゲオ","ミソール","ジャヤプラ","ワメナ","バリエム","エルニド","コロン","サバン","シアルガオ","カミギン","シキホール","ボホール","パングラオ","バンタヤン","カモテス","ロンブロン","タブラス","シブヤン","バタネス","バスコ","サブタン","カラヤン","バブヤン","ゴカルナ","コーチ","アレッピー","ヴァルカラ","ムンナール","テカディ","クールグ","ハッサン","ウドゥピ","パナジ","マーガオ","マプサ","アンジュナ","モルジム","パロレム","アゴンダ","ポカラ","タンセン","ルンビニ","チトワン","サウラハ","ジョムソン","カグベニ","マナン","バクタプル","カトマンズ","キャンディ","ハプタレ","シギリヤ","ダンブッラ","ミヒンタレ","ニラベリ","パシクダ","カルクダ","ミリッサ","ウェリガマ","ベントータ","カルタラ","ネゴンボ","マナール","ジャフナ","デルフト","タスマニア","ホバート","ブルニー","フレシネ","アオラキ","ロトルア","トンガリロ","ワイカト","ホキアンガ","カイコウラ","アカロア","フォックス","ボラボラ","モーレア","ライアテア","フアヒネ","マウピティ","ティケハウ","ランギロア","ファカラバ","ヌクヒバ","ヒバオア","ウアポウ","ラロトンガ","アイツタキ","トンガタプ","ヴァヴァウ","ハアパイ","サバイイ","フツナ","ウベア","バヌアツ","マレクラ","アンバエ","マエウォ","ホニアラ","キリバス","タラワ","アベママ","フナフティ","コロール","ペリリュー","アンガウル","チューク","ポンペイ","コスラエ","マジュロ","ビキニ","ヤクシマ","タネガシマ","アマミ","トカラ","イリオモテ","イシガキ","ミヤコ","ケラマ","ザマミ","トカシキ","イエジマ","ハテルマ","ヨナグニ","ダイトウ","チチジマ","ハハジマ","イオウトウ","オガサワラ","アオガシマ","ハチジョウ","ミクラジマ","シキネジマ","ニイジマ","オオシマ","リシリ","レブン","テウリ","ヤギシリ","オクシリ","エサシ","マツマエ","シレトコ","アカン","サロマ","ノトロ","フウレン","コムケ","アッケシ","ハマナカ","トウヤ","シコツ","オンネトー","ダイセツ","トカチ","オビヒロ","クシロ","ネムロ","アバシリ","モンベツ","ワッカナイ"];
+const FOAL_BACK = ["ノカゼ","ノヒカリ","ノソラ","ダンサー","ランナー","クイーン","キング","スター","アロー","ストーム","リバー","マウンテン","フィールド","ブライト","グローリー","ノユメ","ノハナ","ノツキ","ノホシ","ノウミ","ノユキ","ノナミ","ノアメ","インパクト","シップ","クライ","オペラ","ブライアン","フラッシュ","サムソン","ファルコン","ルドルフ","テイオー","ブルボン","キャップ","クロス","クリーク","ワン","マックイーン","シャワー","ボーイ","ポイント","スキー","ベガ","ハヤヒデ","チケット","ロード","タキオン","ロブロイ","ダンス","パートナー","グルーヴ","アマゾン","ドーベル","スカーレット","ビスタ","ディザイア","ドンナ","レコルト","パンドラ","ライラック","アイ","アレグリア","タクト","ジェネシス","ホルダー","テソーロ","レーベン","ボンド","レーン","カフェ","ポケット","タイド","ヘイロー","ウィーク","ワンダー","パサー","シャトル","ラブリイ","ゼファー","パーク","ウイナー","ヘリオス","ムテキ","ジョージ","ホーク","ミラクル","プレンティ","ギムレット","ジャスティス","モーション","ローレル","フクキタル","ドトウ","シャカール","サンダー","ファラオ","トロイ","スターズ","バクシンオー","ジャーニー","ボヌール","ルミエール","エトワール","アムール","ジョワ","クレール","フルール","レーヴ","シャンス","エタニティ","フォーエバー","トゥルース","プレシャス","ビューティ","プロミス","ウィッシュ","フェイス","グレイス","プライド","ソング","ハーモニー","メモリー","ストーリー","レインボー","サンセット","ブリーズ","ウェーブ","フォルテ","アニマ","パクス","レクス","アストラ","ヴィータ","フェリクス","ノクターン","セレナーデ","ラプソディ","シンフォニー","カデンツァ","バラード","ワルツ","タンゴ","サンバ","ルンバ","フラメンコ","ボレロ","ポルカ","マズルカ","スフィンクス","ステップ","パンパス","セプター","サーベル","レイピア","カトラス","ハルバード","トライデント","キャンドル","ヘリテージ","デスティニー","アペックス","ピナクル","ホライゾン","エピローグ","プロローグ","モノローグ","エレジー","オード","ソネット","レクイエム","オラトリオ","カンタータ","フーガ","プレリュード","セレモニー","リチュアル","カーニバル","ガラ","バンケット","フィエスタ","パレード","キャラバン","エクソダス","オデッセイ","サーガ","レジェンド","ミソロジー","フォークロア","アーカイブ","クロニクル","メモワール","ダイアリー","クエスト","ミッション","トリビュート","オマージュ","アセンション","パラダイス","エリシウム","ユートピア","エデン","ヘイヴン","リトリート","ヴァルハラ","オリンポス","アスガルド","エルドラド","カメロット","アヴァロン","アルマナック","アトラス","エンチャント","コーラス","アンサンブル","アンコール","フィナーレ","スタッカート","レガート","グリッサンド","アルペジオ","トレモロ","ビブラート","フェニックス","ハイビスカス","ポインセチア","アマリリス","シーラカンス","アクアマリン","チャロアイト","ロードナイト","ジャカランダ","ギャラクシー","プロミネンス","アンドロメダ","サラマンダー","ウンディーネ","レプラコーン","ホムンクルス","エチュード","アラベスク","ピルエット","シャッセ","パドドゥ","アダージオ","アレグロ","アンダンテ","プレスト","ラルゴ","モデラート","カプリッチオ","スケルツォ","ディアデム","コロネット","アーチペラゴ","バリアリーフ","クリソベリル","サンストーン","インペリアル","ボルケーノ","ライトニング","グリーミング","ハーモニクス","レゾナンス","ルネサンス","レコンキスタ","レジスタンス","レヴォルテ","クロスロード","ターミナル","フロンティア","ハイランド","ミッドランド","サマルカンド","ドゥシャンベ","アシガバート","アガディール","マチュピチュ","ティティカカ","ウシュアイア","バルパライソ","サントリーニ","ケファロニア","サルデーニャ","ランサローテ","ギマランイス","ロフォーテン","タルキートナ","コディアック","スカグウェイ","アンテロープ","メサヴェルデ","ビッグベンド","キーウェスト","アッシュビル","バーハーバー","ナンタケット","メンドシーノ","フッドリバー","カムイコタン","モアサナイト","タンザナイト","デマントイド","ツァボライト","モルガナイト","ヘリオドール","ベニトアイト","アイオライト","サフィリーン","アルファード","ケンタウルス","カオリナイト","マグネタイト","イルメナイト"];
 const FOAL_FRONTS = FOAL_FRONT.concat(FOAL_BOTH);
 const FOAL_BACKS = FOAL_BACK.concat(FOAL_BOTH);
 function namePairValid(f, b){ return f !== b && !(b.length > 1 && b[0] === "ノ" && b.slice(1) === f); }
@@ -592,6 +589,15 @@ function courseOf(race, year){
 }
 function raceKeyOf(abs, r){ return abs + "@" + r.name + "|" + courseOf(r, fromAbs(abs)[0]) + "|" + (r.grade||"") + "|" + (r.surface||"") + "|" + (r.distance_m||""); }
 function ageOf(h){ return S.year - h.birthYear; }
+/* 項目312（オーナー決定 2026-12-02）：引退馬は30歳を超えたら年齢表記を「-」に書き換える（年齢そのものは変えない） */
+function ageLabel(h){ return ((isAlumni(h) || h.breedRetired) && ageOf(h) > 30) ? "-" : ageOf(h) + "歳"; }
+/* 項目312：三連闘（3週連続の出走）になる登録か。過去2週について、出走結果と登録済みの両方を見る */
+function isThirdStraightWeek(h, abs){
+  const raced = new Set();
+  for(const r of (h.results || [])) raced.add(resultAbsOf(r));
+  if(h.entries) for(const k in h.entries) raced.add(+k);
+  return raced.has(abs - 1) && raced.has(abs - 2);
+}
 /* 成長型：表示は4種（早熟／普通／晩成／超晩成）のまま、内部は7種に細分化する（v0.29・オーナー決定）。
    内部型はプレイヤーに表示しない。ピーク年齢と出生パラメータの偏りが内部型で決まる */
 const G_CHAIN = ["超早熟","早熟","普通早","普通","普通遅","晩成","超晩成"];
@@ -800,7 +806,7 @@ function constitutionMul(h){ const m = h.aff && h.aff.recAff; return m === "○"
 function recoveryStageBase(h){ const yp = yearsPastPeak(h); return yp >= 4 ? 12 : yp >= 2 ? 14 : yp > 0 ? 16 : 18; }
 /* 週の通常回復量（項目270）：時期×体質×疲労の抜け×温泉を 10〜20 に収める。休養・故障は2倍、放牧は1.5倍 */
 function weeklyRecovery(h){
-  return clamp(Math.round(recoveryStageBase(h) * constitutionMul(h) * traitRecoveryMul(h) * (1 + 0.05 * facilityLevel("onsen"))), 10, 20);
+  return clamp(Math.round(recoveryStageBase(h) * constitutionMul(h) * traitRecoveryMul(h) * (1 + 0.05 * facilityEffLevel("onsen"))), 10, 20); /* 項目319：温泉の効果は実効レベル */
 }
 function maturity(h){ return maturityA(h, ageOf(h) + (S.month-1)/12); }
 /* ===== 3パラメータ（スピード／スタミナ／根性、隠し値40〜100・表示はS〜Gランクのみ） ===== */
@@ -1224,7 +1230,7 @@ function growthMult(h, aF){
   }
   else if(aF < peak + 1.5) m = 0.11; /* 充実期：最後の伸びをゆっくり */
   else m = 0;
-  return m * (1 + 0.02 * facilityLevel("training")); /* 調教用設備：Lv ごとに +2% */
+  return m * (1 + 0.02 * facilityEffLevel("training")); /* 調教用設備：Lv ごとに +2%（項目319：実効レベル） */
 }
 function monthlyTraining(){
   /* 自動調教（まったり）：手動設定していない現役馬にメニューを付ける（苦手馬場→そのメニュー、無ければ坂路） */
@@ -1399,7 +1405,7 @@ function tourismAnnual(){
 function tourismMonthly(){ return Math.round(tourismAnnual() / 12); }
 /* 預託収入（v8.1・オーナー設計）：他所の馬を預かって月15万円／頭。診療所があると馬が集まり、
    受け入れ枠は厩舎のレベル×5頭。預託馬は他人の馬なので頭数にも経費にも数えない（収入のみ） */
-function boardingHeads(){ return facilityLevel("clinic") > 0 ? facilityLevel("stable") * 5 : 0; }
+function boardingHeads(){ return facilityEffLevel("clinic") > 0 ? facilityEffLevel("stable") * 5 : 0; } /* 項目319：預託枠は実効レベル */
 function boardingMonthly(){ return boardingHeads() * 15; } /* 万円／月 */
 function growthStage(h){
   if(h.status==="foal") return "当歳・成長中";
@@ -1923,6 +1929,7 @@ function makeFictionalStallion(){
     name: fictionalStallionName(),
     sire: sire.name, dam: foalName(), bms: bms.name, grandam: foalName(), gbms: gbms.name,
     line: (sire.line || []).slice(),
+    _ml: stallionMajorLine(sire), _br: rawBranchIdOfStallion(sire), /* 項目313・314：生成種牡馬も父の系統・分家を引き継ぐ */
     bmsLine: [bms.name, bms.sire].concat(bms.line || []).filter(x=>x).slice(0, 3),
     region, surface, dist: [d0, d1], growth: G_DISP[gt], gtype: gt, fee_tier: tier, pow: rollPowGrade(sire.pow), /* v8.0 */
     weight: clamp(Math.round((sire.weight != null ? sire.weight : 490) + irnd(-20, 20)), 440, 580),
@@ -2104,6 +2111,48 @@ function facilityLevel(key){
   return 0;
 }
 function facilityBuilding(key){ const f = S.facilities && S.facilities[key]; return !!f && f.level != null && !!f.toLevel && absWeek() < f.readyAbs; }
+/* 項目319（オーナー決定 2026-12-02）：施設の老朽化。建ててから（直してから）10年ごとに
+   効果が1段階ずつ落ちる（レベル自体は不変で、効果だけ実効レベルで効く。維持費と建設の
+   条件は実レベル基準のまま）。修繕は総建設費（現在レベルまでの建設費合計）の2割で即時。
+   工事の完成で時計はリセットされる。ageAbs が無い施設は時計が今から始まる（初期化のみで、
+   過去分の推定はしない＝項目318の方針どおり） */
+const FACILITY_WEAR_WEEKS = 520; /* 10年＝52週×10 */
+function facilityWear(key){
+  const f = S.facilities && S.facilities[key];
+  if(!f || f.ageAbs == null || !facilityLevel(key)) return 0;
+  return Math.max(0, Math.floor((absWeek() - f.ageAbs) / FACILITY_WEAR_WEEKS));
+}
+function facilityEffLevel(key){ return Math.max(0, facilityLevel(key) - facilityWear(key)); }
+function facilityTotalCost(key){
+  const lv = facilityLevel(key); let t = 0;
+  for(let i = 0; i < lv; i++) t += FACILITIES[key].costs[i];
+  return t;
+}
+function facilityRepairCost(key){ return Math.round(facilityTotalCost(key) * 0.2); }
+function facilityWearPass(){
+  if(!S.facilities) return;
+  for(const key of Object.keys(FACILITIES)){
+    const f = S.facilities[key]; if(!f) continue;
+    if(!facilityLevel(key)) continue;
+    if(f.ageAbs == null){ f.ageAbs = absWeek(); f.wearSeen = 0; continue; }
+    const w = facilityWear(key);
+    if(w > (f.wearSeen || 0)){
+      f.wearSeen = w;
+      notice("🔧 " + FACILITIES[key].name + " が老朽化しました（効果が" + w + "段階低下しています。施設タブから修繕できます）");
+    }
+  }
+}
+function repairFacility(key){
+  const def = FACILITIES[key]; if(!def) return;
+  const f = S.facilities && S.facilities[key]; if(!f) return;
+  if(!facilityWear(key)) return;
+  const cost = facilityRepairCost(key);
+  if(S.funds < cost){ notice("資金が足りず、" + def.name + " を修繕できません"); return; }
+  S.funds -= cost;
+  f.ageAbs = absWeek(); f.wearSeen = 0;
+  notice("🔧 " + def.name + " を修繕しました");
+  save(); render();
+}
 function facilityReady(key){ return facilityLevel(key) >= 1; }
 function facilityUpkeepMonthly(){
   let t = 0;
@@ -2131,12 +2180,12 @@ function facilityCompletions(){
     if(f.level != null){
       if(f.toLevel && f.readyAbs != null && absWeek() >= f.readyAbs){
         const lv = f.toLevel;
-        S.facilities[key] = { level: lv };
+        S.facilities[key] = { level: lv, ageAbs: absWeek(), wearSeen: 0 }; /* 項目319：完成で老朽化の時計が始まる */
         if(lv === 1){ notice("🏗️ " + FACILITIES[key].name + " が完成しました"); }
         else { notice("🏗️ " + FACILITIES[key].name + " がLv" + lv + "になりました"); }
       }
     } else if(!f.done && f.readyAbs != null && absWeek() >= f.readyAbs){
-      S.facilities[key] = { level: 5 };
+      S.facilities[key] = { level: 5, ageAbs: absWeek(), wearSeen: 0 };
       notice("🏗️ " + FACILITIES[key].name + " が完成しました");
     }
   }
@@ -2164,6 +2213,18 @@ function autoFacilityPass(){
   if(!autoActive() || !(S.mattari && S.mattari.auto && S.mattari.auto.facility)) return;
   const order = ["clinic", "onsen", "training", "foaling", "stable"];
   if(order.some(k => facilityBuilding(k))) return; /* 工事は同時に1件だけ */
+  /* 項目319：老朽化した施設は強化より先に自動修繕する（週1件・安全ラインは強化と同じ10億）。
+     一番老朽化の進んだ施設から直す */
+  const worn = order.map(k => ({ key: k, w: facilityWear(k) })).filter(c => c.w >= 1)
+    .sort((a, b) => (b.w - a.w) || (order.indexOf(a.key) - order.indexOf(b.key)));
+  for(const c of worn){
+    const cost = facilityRepairCost(c.key);
+    if(S.funds - cost < 100000) continue; /* 安全ライン：修繕後も所持資金10億を残す */
+    S.funds -= cost;
+    const f = S.facilities[c.key]; f.ageAbs = absWeek(); f.wearSeen = 0;
+    topic("🔧 " + FACILITIES[c.key].name + " を修繕しました（自動修繕）");
+    return;
+  }
   const cands = order.map(k => ({ key: k, lv: facilityLevel(k) })).filter(c => c.lv < FACILITY_MAX_LV)
     .sort((a, b) => (a.lv - b.lv) || (order.indexOf(a.key) - order.indexOf(b.key)));
   for(const c of cands){
@@ -2179,9 +2240,9 @@ function autoFacilityPass(){
 }
 /* v8.0：育成の到達度（入厩時点で、誕生→天井の距離の何割まで育つか）。調教用設備で上がり、最大強化で40%。
    設備なしでも若馬は育つ（20%）が、設備を上げるほど入厩時の仕上がりが良くなる */
-function ikuseiCap(){ return 0.40 * (0.5 + 0.5 * facilityLevel("training") / FACILITY_MAX_LV); }
-function clinicWeeks(weeks){ const lv = facilityLevel("clinic"); return lv ? Math.max(2, Math.round(weeks * (1 - 0.06 * lv))) : weeks; }
-function clinicSavesDamage(){ return Math.random() < 0.10 * facilityLevel("clinic"); }
+function ikuseiCap(){ return 0.40 * (0.5 + 0.5 * facilityEffLevel("training") / FACILITY_MAX_LV); } /* 項目319：実効レベル */
+function clinicWeeks(weeks){ const lv = facilityEffLevel("clinic"); return lv ? Math.max(2, Math.round(weeks * (1 - 0.06 * lv))) : weeks; }
+function clinicSavesDamage(){ return Math.random() < 0.10 * facilityEffLevel("clinic"); }
 function facilityEffectText(key, lv){
   if(!lv) return "―";
   if(key === "onsen") return "回復 +" + (lv * 5) + "%";
@@ -2211,6 +2272,8 @@ function facilitiesHtml(){
   const rows = Object.keys(FACILITIES).map(key => {
     const def = FACILITIES[key];
     const lv = facilityLevel(key);
+    const wear = facilityWear(key); /* 項目319：老朽化の段階 */
+    const eff = facilityEffLevel(key);
     const building = facilityBuilding(key);
     const f = S.facilities && S.facilities[key];
     let st, btn = "";
@@ -2218,13 +2281,18 @@ function facilitiesHtml(){
     else if(lv >= FACILITY_MAX_LV) st = "最大レベル";
     else if(lv) st = "稼働中";
     else st = "未建設";
+    if(wear && lv && !building) st += "・老朽化" + wear + "段階";
     if(!building && lv < FACILITY_MAX_LV){
       const cost = def.costs[lv];
       const gate = facilityGate(lv + 1); /* 項目275：条件未達ならボタンを止めて理由を出す */
       btn = "<button data-facility-build='" + key + "'" + ((S.funds < cost || gate) ? " disabled" : "") + ">" + (lv ? "強化する（Lv" + (lv + 1) + "・" : "建設する（") + man(cost) + "）</button>" + (gate ? "<br><span class='sub'>条件：" + gate + "</span>" : "");
     }
+    if(wear && lv && !building){
+      const rcost = facilityRepairCost(key);
+      btn += (btn ? "<br>" : "") + "<button data-facility-repair='" + key + "'" + (S.funds < rcost ? " disabled" : "") + ">修繕する（" + man(rcost) + "）</button>";
+    }
     const up = lv ? man(Math.round(def.upkeep * lv / FACILITY_MAX_LV / 12)) + "/月" : "―";
-    return "<tr><td>" + def.name + "<br><span class='sub'>" + def.desc + "</span></td><td>" + (lv ? "Lv" + lv : "―") + "</td><td>" + facilityEffectText(key, lv) + "</td><td>" + up + "</td><td>" + st + "</td><td>" + btn + "</td></tr>";
+    return "<tr><td>" + def.name + "<br><span class='sub'>" + def.desc + "</span></td><td>" + (lv ? "Lv" + lv + (wear ? "<br><span class='sub'>実効Lv" + eff + "</span>" : "") : "―") + "</td><td>" + facilityEffectText(key, eff) + "</td><td>" + up + "</td><td>" + st + "</td><td>" + btn + "</td></tr>";
   }).join("");
   return "<table><tr><th>施設</th><th>レベル</th><th>効果（現在）</th><th>維持費</th><th>状態</th><th></th></tr>" + rows + "</table>";
 }
@@ -2452,6 +2520,9 @@ function migrateV029(){ reduceClosedDetails(); /* 項目291：既存セーブの
   if(S.mattari && S.mattari.auto && S.mattari.auto.auction == null) S.mattari.auto.auction = true; /* v8.3：旧セーブのまったり設定に若馬セリ自動購入の既定（ON）を補う */ /* v3.4：旧セーブのまったり設定に自動購入の既定（ON）を補う */
   if(S.mattari && S.mattari.auto && S.mattari.auto.facility == null) S.mattari.auto.facility = false; /* 項目276：旧セーブのまったり設定に施設の自動強化の既定（OFF）を補う */
   if(S.mattari && S.mattari.auto && S.mattari.auto.limit == null) S.mattari.auto.limit = !!S.mattari.auto.buy; /* 項目307：頭数上限の自動拡張の既定は、従来従属していた自動購入トグルの現在値を引き継ぐ（読み込みで挙動を変えない） */
+  delete S._majorCache; /* 項目313：系統の解決キャッシュは読み込みごとに作り直す（保存値の _ml が正） */
+  /* 項目318：既存セーブの分家の大系統の再解決と消滅年の推定（旧・項目313/315の移行措置）は
+     オーナー方針「旧セーブは気にしない・そのためにコードを増やさない」で削除した */
   if(S.horses) for(const h of S.horses){ /* v3.4：繁殖入りの起点が無い旧セーブの牝馬は、初仔の前年（無ければ今年）で補う */
     if(h.status==="broodmare" && h.breedingSince == null){ const fy = mareFirstFoalYear(h); h.breedingSince = fy != null ? fy - 1 : S.year; }
   }
@@ -2743,6 +2814,15 @@ function reduceClosedDetails(){
     const stub = { id: h.id, name: h.name, earnings: h.earnings || 0, status: h.status, retired: true, results: [], reduced: true };
     if(h.sex === "牝" && hasLivingDescendant(h, kidsOf)){ stub.sex = "牝"; stub.damId = h.damId || null; }
     S.horses[i] = stub;
+  }
+  /* 種牡馬を引退した馬の削減スタブは所有馬から外す（2026-12-03 オーナー指示）。
+     スタブが「種牡馬」のまま一覧に残り、undefined／NaN で表示され続けるため。
+     種牡馬レコード（S.stallions）は残るので血統・父系には影響しない */
+  for(let i = S.horses.length - 1; i >= 0; i--){
+    const h = S.horses[i];
+    if(!h.reduced || h.status !== "stallion" || h.den || isHof(h)) continue;
+    const st = (S.stallions || []).find(s => s.name === h.name);
+    if(st && st.retired) S.horses.splice(i, 1);
   }
 }
 /* v4.1（オーナー指示 2026-11-18）：初制覇馬のラベル。牧場初の重賞勝ち馬は「牧場初の快挙」、
@@ -3857,6 +3937,12 @@ function runRace(race, entries){
     for(const r of runners) if(r.horse && Math.random() < (JUMP_FALL[jumpMarkOf(r.horse)] || 0.03)) dnfSet.add(r.horse);
     if(dnfSet.size){ const stay = runners.filter(r => !dnfSet.has(r.horse)), fell = runners.filter(r => dnfSet.has(r.horse)); runners.length = 0; runners.push(...stay, ...fell); }
   }
+  /* 項目312（オーナー決定 2026-12-02）：疲労100・状態50未満の馬がレースに出ると5%で死亡する
+     （競走中の故障死）。判定は出走時のみ。週次の死亡判定は置かない（休ませて疲労を抜く最中に
+     死ぬ可能性があるのは良くない、というオーナーの判断）。一時的な疲労100でも対象になる */
+  const deathSet = new Set();
+  for(const r of runners) if(r.horse && r.horse.fatigue >= 100 && r.horse.condition < 50 && Math.random() < 0.05){ deathSet.add(r.horse); dnfSet.delete(r.horse); }
+  if(deathSet.size){ const stay = runners.filter(r => !deathSet.has(r.horse)), dead = runners.filter(r => deathSet.has(r.horse)); runners.length = 0; runners.push(...stay, ...dead); }
   const prizes = prizeTable(race);
   const baseTime = race.distance_m ? race.distance_m/16.8 : 100;
   const resultsOut = [];
@@ -3898,14 +3984,14 @@ function runRace(race, entries){
     const h = r.horse;
     const preFat = h.fatigue, preCon = h.condition;
     const finish = idx+1;
-    const prize = dnfSet.has(h) ? 0 : (finish<=5 ? prizes[finish-1] : 0); /* v5.0：競走中止は賞金なし */
+    const prize = (dnfSet.has(h) || deathSet.has(h)) ? 0 : (finish<=5 ? prizes[finish-1] : 0); /* v5.0：競走中止は賞金なし／項目312：死亡も賞金なし */
     const bw = weightNow(h); /* 馬体重は記録・表示専用（計算には使わない） */
     const prevBw = h.results.length ? h.results[h.results.length-1].bodyWeight : null;
     const rec = { when: S.year+"年"+S.month+"月第"+S.week+"週", race: race.name, grade: race.grade||"", course: courseOf(race, S.year),
       surface: race.surface||"", dist: race.distance_m||null, finish, field: fs, pace, style: styleOf(h),
-      pass: passPositions(styleOf(h), finish, fs, h.quirk), comment: dnfSet.has(h) ? "競走中止（落馬）" : raceComment(styleOf(h), pace, finish, h.quirk) + ((traitMap.get(h) || {}).late ? "（出遅れ）" : ""), /* v5.0／v6.0：出遅れ */ dnf: dnfSet.has(h) ? true : undefined,
+      pass: passPositions(styleOf(h), finish, fs, h.quirk), comment: deathSet.has(h) ? "競走中止（故障）" : dnfSet.has(h) ? "競走中止（落馬）" : raceComment(styleOf(h), pace, finish, h.quirk) + ((traitMap.get(h) || {}).late ? "（出遅れ）" : ""), /* v5.0／v6.0：出遅れ／項目312：死亡は故障の中止として記録 */ dnf: (dnfSet.has(h) || deathSet.has(h)) ? true : undefined, fatal: deathSet.has(h) ? true : undefined,
       weight: r.wall, transport: tfMap.get(h) || 0, bodyWeight: bw, weightDiff: (bw != null && prevBw != null) ? bw - prevBw : null,
-      time: dnfSet.has(h) ? "" : (winTime != null ? (winTime + Math.max(0, winScore - r.score) * 0.15).toFixed(1) : (race.distance_m ? (baseTime + idx*0.35 + rnd(0,0.5)).toFixed(1) : "")), agari: dnfSet.has(h) ? "" : agariFor(h, race, pace, winScore - r.score), winTime: winTime != null ? winTime.toFixed(1) : undefined, prize, jockeyId: (jMap.get(h) || {}).id || undefined, jockey: (jMap.get(h) || {}).name || undefined }; /* v7.0：騎手 */
+      time: (dnfSet.has(h) || deathSet.has(h)) ? "" : (winTime != null ? (winTime + Math.max(0, winScore - r.score) * 0.15).toFixed(1) : (race.distance_m ? (baseTime + idx*0.35 + rnd(0,0.5)).toFixed(1) : "")), agari: (dnfSet.has(h) || deathSet.has(h)) ? "" : agariFor(h, race, pace, winScore - r.score), winTime: winTime != null ? winTime.toFixed(1) : undefined, prize, jockeyId: (jMap.get(h) || {}).id || undefined, jockey: (jMap.get(h) || {}).name || undefined }; /* v7.0：騎手 */
     if(finish === 1 && (recMarkC || recMarkR)){ rec.recMark = recMarkC ? "C" : "R"; rec.comment += recMarkC ? "。コースレコードで勝利。" : "。レースレコードで勝利。"; } /* v8.5 */
     const pay = prizePayout(prize); /* v0.56：記録は総額、資金に入るのは進上金・源泉徴収を引いた手取り */
     addYearStat(h, finish, prize); /* 項目293：年別集計への加算（results.push の前に行い、二重計上を避ける） */
@@ -3944,7 +4030,7 @@ function runRace(race, entries){
     if(finish===1) topic("🏆 "+h.name+" が "+race.name+" を勝ちました");
     raceMilestones(h, race, finish, prize);
     /* 故障（v0.40→v7.4）：全レースで抽選。基礎率は疲労カーブ、倍率は鉄馬・故障しやすい特性、インブリードは加算 */
-    if(!h.retired && !dnfSet.has(h) && Math.random()<Math.min(0.95, injuryChance(r.wall, preFat, preCon) * (h.talent === "iron" ? 0.5 : 1) * (traitFragile(h) ? 2 : 1) + inbredInjuryAdd(h)) /* v4.2：鉄馬は故障しにくい／v6.0：故障しやすいは故障率2倍／v7.4：インブリードは加算 */){
+    if(!h.retired && !dnfSet.has(h) && !deathSet.has(h) && Math.random()<Math.min(0.95, injuryChance(r.wall, preFat, preCon) * (h.talent === "iron" ? 0.5 : 1) * (traitFragile(h) ? 2 : 1) + inbredInjuryAdd(h)) /* v4.2：鉄馬は故障しにくい／v6.0：故障しやすいは故障率2倍／v7.4：インブリードは加算 */){
       const heavy = Math.random()<0.4;
       const inj = rollInjury(heavy, false); /* v7.0：故障の種類 */
       h.injuredUntil = absWeek() + inj.weeks;
@@ -3962,6 +4048,12 @@ function runRace(race, entries){
         applyInjuryDamage(h, injF.dmg);
         notice("🚑 " + h.name + " が " + race.name + " で落馬し故障しました（" + injF.name + "・約" + injF.weeks + "週間休養）");
       } else notice("🐴 " + h.name + " は " + race.name + " で競走中止（落馬）しました");
+    }
+    /* 項目312：死亡処理。登録とローテーションを外し、引退扱いで牧場に残す（記録の扱いは通常の引退馬と同じ） */
+    if(deathSet.has(h)){
+      h.dead = true; h.deadYear = S.year; h.retired = true; h.careerEndYear = S.year;
+      h.entries = {}; h.rotation = []; h.rotationOnce = []; h.rotCand = []; h.autoEntry = false;
+      notice("💀 " + h.name + " が " + race.name + " で競走中の故障のため死亡しました");
     }
   });
   return resultsOut;
@@ -4021,6 +4113,7 @@ function advanceWeek(){
   if(S.month !== prevMonth){ monthlyCosts(prevMonth); monthlyAptTraining(); monthlyTraining(); processMonthlyRetirements(); jumpRouteCheck(); autoExpandLimits(); } /* v7.2：適正調教は能力調教の前に判定（適正調教中の馬は能力が伸びない） */ /* v0.56：月替わりで前月分の経費を精算 */
   // 4) 新しい週のイベント
   facilityCompletions(); /* v6.7：施設の完成判定 */
+  facilityWearPass(); /* 項目319：施設の老朽化（10年ごとの段階低下と通知） */
   autoFacilityPass(); /* 項目276：施設の自動強化（まったり／スキップ時・トグルONのときだけ） */
   weeklyEvents();
   /* 贈呈馬の自動受け入れ（v3.1・まったりモード）：届いた贈呈馬は辞退せず全て迎える */
@@ -4089,9 +4182,9 @@ function onNewYear(){
       const spN = inheritSpreadOf(st) + (ibc && ibc.sum <= 5 ? 4 : 0); /* v7.8：ブレ幅は父の継承性が決める（旧：通常13／近親17）。近親はさらに +4 */
       /* 系統の個性（v0.54）：父系フル＋母父系×0.5 の寄せ（父系は種牡馬の系、母父系は母の父の系） */
       const sireBr = branchOfSire(st.name), bmsBr = branchOfSire(h.sire); /* v7.0：子系統 */
-      const lb = lineBlend(stallionMajorLine(st), majorLineOfName(h.sire), h.bms, sireBr, bmsBr);
+      const lb = lineBlend(stallionMajorLine(st), resolveMajorOfName(h.sire), h.bms, sireBr, bmsBr); /* 項目313：母父系も保存・継承方式で解決 */
       /* v6.2：成立済みの個体ニックスは系統デメリットを打ち消す（初期ニックス分は lineBlend 内で処理済みなので二重に足さない） */
-      if(!(LINE_NICKS.some(nk => nk.sire === stallionMajorLine(st) && nk.bms === majorLineOfName(h.sire))) && S.nicks && S.nicks[nickKeyOf(st.name, h.sire)])
+      if(!(LINE_NICKS.some(nk => nk.sire === stallionMajorLine(st) && nk.bms === resolveMajorOfName(h.sire))) && S.nicks && S.nicks[nickKeyOf(st.name, h.sire)])
         for(const p of PARAMS4) lb[p] += lb.minus[p];
       /* 成長型は内部7型で継承し、出生パラメータには内部型ごとの偏り（中心シフト＋ブレ倍率）を付ける。
          系統の成長寄せは継承の後に薄く乗せる（目標型の方向へ確率で1段） */
@@ -4116,6 +4209,8 @@ function onNewYear(){
         status:"foal", coat: inheritCoat(sireCoat, h.coat),
         distMin: r50(centre - width/2), distMax: r50(centre + width/2),
         growth: G_DISP[foalGt], gtype: foalGt, pace: inheritPace(paceOf(st), paceOf(h)), ability: 70 });
+      foal._ml = stallionMajorLine(st); /* 項目313：大系統は出生時に父から保存して受け継ぐ（都度判定しない） */
+      foal.branchId = rawBranchIdOfStallion(st); /* 項目314：分家の所属も出生時に保存（父の所属を引き継ぐ。消滅分家も含む素の所属） */
       foal.surface = foalSurfType; setSurfMarks(foal, foalSurfT, foalSurfD);
       if(ibc){ foal.inbredSum = ibc.sum; foal.inbredA = ibc.a; foal.inbredB = ibc.b; foal.inbredName = ibc.name; if(ibc.dbl) foal.inbredDouble = 1; } /* v7.3：インブリードの保存 */
       foal.saleNoise = rnd(0.85, 1.15);
@@ -5981,12 +6076,14 @@ function render(){
     if(ref) ref.onclick = () => refuseGift();
   }
   document.querySelectorAll("[data-facility-build]").forEach(btn => btn.onclick = () => buildFacility(btn.getAttribute("data-facility-build"))); /* v6.7 */
+  document.querySelectorAll("[data-facility-repair]").forEach(btn => btn.onclick = () => repairFacility(btn.getAttribute("data-facility-repair"))); /* 項目319 */
   wrapTables(b);
   bindTab();
   syncMattariHeader(); /* v3.1：まったりモードのヘッダー表示を同期 */
   if(S.retireQueue && S.retireQueue.length) openRetireQueue(); /* v3.1：年末の引退確認キューがあればモーダルを出す */
 }
 function statusJa(h){
+  if(h.dead) return "死亡"; /* 項目312 */
   if(h.status==="sold") return "売却済み";
   if(h.status==="stallion" && !h.studRetired) return "種牡馬"; /* v3.1.4：現役種牡馬は競走引退フラグが立っていても「種牡馬」と出す */
   if(h.retired) return "引退";
@@ -6017,7 +6114,7 @@ function viewHorses(){
   else if(horseSort==="ability") sorted.sort((a,b)=>effAvg(b)-effAvg(a)); /* v0.50：評価順は素質（上限）でなく現在の実効で並べる */
   else if(horseSort==="name") sorted.sort((a,b)=>a.name.localeCompare(b.name, "ja"));
   const rowOf = h =>
-    "<tr><td><span class='horse-link' data-horse='"+h.id+"'>"+h.name+"</span>" + talentBadgeHtml(h)+(h.unnamed ? " <span class='sub'>（仮名）</span>" : "")+(h.status==="broodmare" ? " <span class='sub'>ランク"+mareRankOf(h)+"</span>" : "")+"</td><td>"+h.sex+"</td><td>"+ageOf(h)+"歳</td><td>"+statusJa(h)+"</td><td>"+growthStage(h)+"</td><td>"+(h.status==="racehorse" && !h.retired ? horseClass(h) : "―")+"</td><td>"+h.wins+"勝 / "+man(h.earnings)+"</td><td>"+evalComment(h)+"</td><td>状態"+Math.round(h.condition)+" 疲労"+Math.round(h.fatigue)+"</td></tr>";
+    "<tr><td><span class='horse-link' data-horse='"+h.id+"'>"+h.name+"</span>" + talentBadgeHtml(h)+(h.unnamed ? " <span class='sub'>（仮名）</span>" : "")+(h.status==="broodmare" ? " <span class='sub'>ランク"+mareRankOf(h)+"</span>" : "")+"</td><td>"+h.sex+"</td><td>"+ageLabel(h)+"</td><td>"+statusJa(h)+"</td><td>"+growthStage(h)+"</td><td>"+(h.status==="racehorse" && !h.retired ? horseClass(h) : "―")+"</td><td>"+h.wins+"勝 / "+man(h.earnings)+"</td><td>"+evalComment(h)+"</td><td>状態"+Math.round(h.condition)+" 疲労"+Math.round(h.fatigue)+"</td></tr>";
   const opts = [["active","現役＋若馬（既定）"],["racehorse","現役のみ"],["young","若馬のみ"],["breeding","繁殖・種牡馬"],["talent","🌟素質馬のみ"],["all","すべて"]]
     .map(o=>"<option value='"+o[0]+"'"+(horseFilter===o[0]?" selected":"")+">"+o[1]+"</option>").join("");
   setTimeout(()=>{ const el = $("#horseFilterSel"); if(el) el.onchange = () => { horseFilter = el.value; render(); }; const so = $("#horseSortSel"); if(so) so.onchange = () => { horseSort = so.value; render(); }; }, 0);
@@ -6306,6 +6403,7 @@ function drawEntryList(){
     if(!h.entries) h.entries = {};
     const key = btn.getAttribute("data-key");
     const rr = wk.find(x => raceKeyOf(targetAbs, x) === key);
+    if(isThirdStraightWeek(h, targetAbs) && !confirm(h.name + " は三連闘になります。疲労が限界の状態（疲労100・状態50未満）で出走すると、競走中の故障で死亡する可能性があります。このまま登録しますか？")) return; /* 項目312：三連闘の警告は登録のタイミングで出す */
     h.entries[targetAbs] = { key, style: h.stylePref || bestStyle(h), sector: rr ? rr.sector : null, course: rr ? courseOf(rr, fromAbs(targetAbs)[0]) : "", dist: rr ? (rr.distance_m||null) : null, name: rr ? rr.name : "" }; /* sector等は遠征週・相性判定用（v0.51/52） */
     topic("📝 "+h.name+" を "+tm+"月第"+tw+"週 のレースに登録しました（その週に自動で実施されます）");
     save(); render();
@@ -6436,7 +6534,7 @@ function stallionFee(st){ return isHomebredStallion(st) ? 0 : FEE_VAL[st.fee_tie
 /* ===== v0.40：故障・繁殖の年齢・自家製種牡馬の供用リミット ===== */
 function isInjured(h){ return h.injuredUntil != null && h.injuredUntil > absWeek(); }
 /* 受胎率（繁殖ルール v1.0 の年齢曲線）：4〜9歳 85% → 16歳 45% */
-function conceptionRate(m){ const a = ageOf(m); let base = a<=9 ? 0.85 : a===10 ? 0.82 : a===11 ? 0.78 : a===12 ? 0.72 : a===13 ? 0.66 : a===14 ? 0.60 : a===15 ? 0.52 : 0.45; if(m.talent === "fertile") base = Math.min(0.95, base + 0.10); /* v4.2：仔出しの良さは受胎率+10pt */ if(a >= 12){ const flv = facilityLevel("foaling"); if(flv) base = Math.min(0.95, base + 0.02 * flv); } /* v6.7→v7.0：分娩舎は12歳以上にレベル×2pt */ return base; }
+function conceptionRate(m){ const a = ageOf(m); let base = a<=9 ? 0.85 : a===10 ? 0.82 : a===11 ? 0.78 : a===12 ? 0.72 : a===13 ? 0.66 : a===14 ? 0.60 : a===15 ? 0.52 : 0.45; if(m.talent === "fertile") base = Math.min(0.95, base + 0.10); /* v4.2：仔出しの良さは受胎率+10pt */ if(a >= 12){ const flv = facilityEffLevel("foaling"); if(flv) base = Math.min(0.95, base + 0.02 * flv); } /* v6.7→v7.0：分娩舎は12歳以上にレベル×2pt（項目319：実効レベル） */ return base; }
 function mareBreedable(m){ return m.status==="broodmare" && !m.pregnant && !m.breedRetired && ageOf(m)>=4 && ageOf(m)<=16; }
 /* 高齢出産のリスク（出産時の年齢で判定）：14歳から */
 function foalingRisk(age){ return age>=17 ? 0.30 : age===16 ? 0.22 : age===15 ? 0.14 : age===14 ? 0.08 : 0; }
@@ -7094,7 +7192,7 @@ function viewManual(){
   h += sec("🗓 週の進め方と1年の流れ",
     "「週を進める」で1週進みます。1年は日曜起算の52週です。主な季節イベント：<br>・<b>2〜6月</b>：繁殖シーズン（種付けはこの期間だけ）<br>・<b>年始</b>：出産と全馬の加齢<br>・<b>6月</b>：2歳馬のデビューが始まります（早い馬から。晩成は12月〜年明け、超晩成は3歳の春先）<br>・<b>5月</b>：若馬セリ（当歳・1歳・2歳の売買ができます）<br>・<b>11〜12月</b>：繁殖牝馬セール（毎年15頭出品・全頭受胎済みで、買えば年始に出産します）<br>・<b>頭数上限</b>：繁殖牝馬と、世代ごとのデビュー馬には上限があります（始めた直後は各5頭）。牧場施設タブでお金で5頭ずつ、最大20頭まで拡張できます<br>・<b>年末</b>：引退判定と年次決算<br>「次のイベントまで」で区切りまで一気に進められます。");
   h += sec("💴 お金",
-    "収入の中心は賞金です。賞金は馬主80%／調教師10%／騎手5%／厩務員5%に配分され、馬主分からは50万円を超える部分に10.21%の源泉徴収がかかります。G1勝ち賞金の目安は2億円、未勝利戦は550万円です。<br>レース以外の収入も3つあります。外種付け：産駒実績のある自家製種牡馬には、春によその牝馬が種付けに来て種付け料が入ります（実績で料金ランクS〜Cと頭数が決まり、実績のない種牡馬には来ません）。観光収入：競走を引退して牧場にいる20歳までの馬の実績に応じて人が集まり、毎月入ります（有名な馬ほど大きく、牧場全体で年5億円が上限です）。預託収入：厩舎を建てて診療所があると、他所の馬を預かって1頭あたり月15万円が入ります（受け入れ枠は厩舎のレベルで増えます）。<br>支出：種付料（ランク制：S 3,000万円／A 1,500万円／B 800万円／C 400万円、自家製種牡馬は無料）、海外遠征費（1頭1レース1,000万円）、月次コスト（委託費：現役馬1頭35万円、育成費：0〜1歳1頭20万円、繋養費：繁殖牝馬・自家製種牡馬1頭20万円、経営費：月100万円。開始から10年間は施設維持費も含めて半額になります）。<br>上納金：資金が100億円以上あると、毎年4月に、10億円ごとに1億円（資金の約1割）が差し引かれます。<br>資金はマイナスになってもゲームオーバーにはなりません。<br>牧場施設（任意・牧場施設タブから建設）：5施設とも5段階まで強化でき、効果はレベルで段階的に上がります（今の効果が最大のLv5）。温泉・馬プール（疲労の回復が速い）、診療所（故障の期間短縮と能力低下の回避。競走寿命の見立てもLv1から見られます）、分娩舎・繁殖施設（12歳以上の受胎率アップ）、調教用設備（育成の到達度と調教の伸び。Lv5で育成40%・調教+10%）、厩舎（他所の馬の預託を受け入れる。診療所があると預託収入が入ります）。費用はレベルごとに嵩み（全部を最大までで総額40億円）、維持費が毎月かかります（全部最大で年10億円）。強化にはレベルごとの条件があります（Lv2は所持資金3億円、Lv3は10億円、Lv4は創業10年と所持資金30億円、Lv5は創業25年と所持資金80億円）。1段階の工事は約2ヶ月で、工事中も今のレベルの効果は効きます。自動操作の設定で「施設の自動強化」をONにすると、まったり／スキップ中に条件を満たした施設を自動で強化します（工事は同時に1件だけ、強化後も所持資金10億円は残します）。");
+    "収入の中心は賞金です。賞金は馬主80%／調教師10%／騎手5%／厩務員5%に配分され、馬主分からは50万円を超える部分に10.21%の源泉徴収がかかります。G1勝ち賞金の目安は2億円、未勝利戦は550万円です。<br>レース以外の収入も3つあります。外種付け：産駒実績のある自家製種牡馬には、春によその牝馬が種付けに来て種付け料が入ります（実績で料金ランクS〜Cと頭数が決まり、実績のない種牡馬には来ません）。観光収入：競走を引退して牧場にいる20歳までの馬の実績に応じて人が集まり、毎月入ります（有名な馬ほど大きく、牧場全体で年5億円が上限です）。預託収入：厩舎を建てて診療所があると、他所の馬を預かって1頭あたり月15万円が入ります（受け入れ枠は厩舎のレベルで増えます）。<br>支出：種付料（ランク制：S 3,000万円／A 1,500万円／B 800万円／C 400万円、自家製種牡馬は無料）、海外遠征費（1頭1レース1,000万円）、月次コスト（委託費：現役馬1頭35万円、育成費：0〜1歳1頭20万円、繋養費：繁殖牝馬・自家製種牡馬1頭20万円、経営費：月100万円。開始から10年間は施設維持費も含めて半額になります）。<br>上納金：資金が100億円以上あると、毎年4月に、10億円ごとに1億円（資金の約1割）が差し引かれます。<br>資金はマイナスになってもゲームオーバーにはなりません。<br>牧場施設（任意・牧場施設タブから建設）：5施設とも5段階まで強化でき、効果はレベルで段階的に上がります（今の効果が最大のLv5）。温泉・馬プール（疲労の回復が速い）、診療所（故障の期間短縮と能力低下の回避。競走寿命の見立てもLv1から見られます）、分娩舎・繁殖施設（12歳以上の受胎率アップ）、調教用設備（育成の到達度と調教の伸び。Lv5で育成40%・調教+10%）、厩舎（他所の馬の預託を受け入れる。診療所があると預託収入が入ります）。費用はレベルごとに嵩み（全部を最大までで総額40億円）、維持費が毎月かかります（全部最大で年10億円）。強化にはレベルごとの条件があります（Lv2は所持資金3億円、Lv3は10億円、Lv4は創業10年と所持資金30億円、Lv5は創業25年と所持資金80億円）。1段階の工事は約2ヶ月で、工事中も今のレベルの効果は効きます。自動操作の設定で「施設の自動強化」をONにすると、まったり／スキップ中に条件を満たした施設を自動で強化します（工事は同時に1件だけ、強化後も所持資金10億円は残します）。施設は建ててから10年ごとに老朽化し、効果が1段階ずつ落ちます（レベル自体は変わりません）。施設タブから総建設費の2割で修繕でき、工事をすると老朽化の数え直しになります。自動強化がONなら修繕も自動で行います。");
   h += sec("📊 能力の見方（ランク表示）",
     "能力は数字ではなくランクでだけ表示されます。スピード／スタミナ／根性は <b>S〜G</b>、第4の要素 <b>パワー</b> は <b>C〜Sの4段階</b> で、どれも内部的には100点満点です。パワーは距離や馬場から決まるものではなく、その馬の個性です。力の要る競馬場（中山・阪神の坂、洋芝など）や重馬場、前に行く脚質で効いてきます。<br>各パラメータには「素質（上限）」があり、生まれたときの能力はごく小さいところから始まります。育成と調教で上限へ近づけていくのが育て方で、上限そのものは配合で決まります。");
   h += sec("🏋 育成と調教",
@@ -7108,7 +7206,7 @@ function viewManual(){
   h += sec("🏟 馬場適性（芝／ダート）",
     "馬場適性は芝とダート別々のマークで、<b>生まれた時から表示</b>されます（例：芝○ ダート✕）。係数は <b>○ 1.00／− 0.90／✕ 0.78</b> で、✕の馬場では勝負になりません。−の馬場では重賞級は苦しく、条件戦〜OPが主戦場になります。<br>受け継がれ方：両刀（○○）が配合に入ると、産駒はもう片方の適性に引っ張られます。確率の目安は次の通りです（どの結果も最低5%）。<br>・芝×芝 → 芝90%／両刀5%／ダート5%<br>・ダート×ダート → ダート90%／両刀5%／芝5%<br>・芝×ダート → 父側45%／母側45%／両刀約10%（系統の寄りで父側が最大±25%ずれる）<br>・両刀×芝 → 芝85%／両刀10%／ダート5%<br>・両刀×ダート → ダート85%／両刀10%／芝5%<br>・両刀×両刀 → 芝45%／ダート45%／両刀10%<br>両刀が絡んだ配合で生まれた専門型は、裏側のマークが − になります（○−型）。自動出走は ✕ の馬場のレースを避けます（手動登録は可能です）。また重賞については、その馬の「いい方の馬場」のレースが自動の対象です（ベストが − の馬は − の馬場の重賞に出ます。条件戦では ○ の馬場を優先しつつ − の馬場も使います）。さらに自動出走には「今のレベル」があり、近走の結果（その格で勝てば1つ上、大敗が続けば1つ下）と今の能力で決まります。充実して能力が届いた馬は実績を飛び越えて上の格に挑戦できますが、その格で大敗が続けば挑戦は止まります。レベルを超える古馬重賞には自動で入らないため、力の足りない馬が G1 に出続けることはありません（世代限定重賞と手動登録・指定は従来どおりです）。ただし実績の下限があり、ピークを過ぎるまでは、G1を勝った馬はレベル9、G2を勝った馬は8、G3を勝った馬は6を割りません。大敗が続いても自分の主戦場は閉ざされないため、G2で勝ってG1に挑戦し、戻ってくる往復も成立します。<br><b>適正調教</b>：方針で「適正調教（距離を伸ばす）」を選ぶと、能力ではなく距離適性が広がります。半年で1段階ずつ、長い方へ +100m ずつ（合計 +400m まで）。馬場の適性は、調教メニューの芝／ダートを続けることで、その馬場に少しずつ慣れていきます（半年で1段階）。ただし既に片方に ○ がある馬は − までで、後から両刀にはなりません（両刀は生まれつきだけ）。距離は1歳9月からピークを迎えるまで、馬場は3歳いっぱいまでです。距離の適正調教の間は通常の調教が止まり、疲労が溜まりやすくなります。調教で広げた適性は後天的なものなので、産駒には引き継がれません。");
   h += sec("🐎 レースと出走登録",
-    "レースは中央（JRA）・地方（Jpn重賞のみ）・海外（G1〜G3）があります。出走登録は3週先まで先行登録できます。<br>・未勝利の馬は新馬・未勝利戦だけに出られます<br>・海外の重賞に出るには、国内の重賞かリステッドで勝つか3着以内に入る必要があります<br>・クラスは勝ち数で上がり、4勝以上か重賞勝ちでオープン入りです<br>・レースでは毎回、故障の判定があります。基礎の確率は疲労で大きく変わり（30以下で0.4%、65で2.5%、85で15%、95超で28%）、調子が悪い（40以下）と1.5倍、斤量が重いと少し上がります。インブリードの濃い馬は疲労が低くても故障しやすく、最も濃い配合では1戦ごとに+8%されます。故障には名前があり（軽症：球節炎・蹄挫傷・フレグモーネ・鼻出血／重症：屈腱炎・骨折・蹄葉炎・繋靭帯炎）、名前ごとに休養期間と能力への影響が違います。故障歴は馬のページに残ります<br>・輸送でも疲労します。遠くの競馬場ほど大きく、2歳馬は1.5倍です<br>・カレンダータブでは、過去に勝ったことのある重賞に「🏆制覇」の印が付きます（勝ち数と、最近勝った年・馬名も表示）。まだ勝っていない重賞探しに使えます<br>・馬の選択は、名前検索と絞り込み（⭐お気に入り／登録済みの馬だけ／出走できる馬だけ）と並び替え（年齢順・クラス順・名前順）ができます。⭐はお気に入りの印で、馬ごとに付け外しできます<br>・三冠路線（クラシック三冠・牝馬三冠・秋古馬三冠・ダート三冠・春古馬三冠）は、脚を勝つと残りの脚に優先候補が付き、その直前は路線外のレースを自動で足さなくなります<br>・3歳の牝馬は自動出走では牝馬限定戦に寄せて使います。オークス（2400m）に出られる牝馬は自動ではNHKマイルCに入らず、NHKマイルCに出た牝馬がその年にオークスへ回るローテも組みません。日本ダービーは、3歳で牡馬混合戦に勝ったことのある馬だけが進めます（手動登録とプレイヤーの指定はいつも通り出走できます）。4歳以上の牝馬は牝馬限定戦の路線を優先し、G1を勝った馬やトップレベルの馬は牡馬路線にも挑戦します<br>・3歳馬は自動出走では宝塚記念を使わず、自動指定でも避けます（手動登録とプレイヤーの指定では出走できます）<br>・JBC（クラシック／スプリント／レディスクラシック）とブリーダーズカップは開催地が毎年持ち回りになります（JBC2歳優駿は門別固定）<br>・G1級のレースを走った馬は8週間「休養」になり、その間は自動出走・自動指定がG1以外のレースを拾いません（手動登録とプレイヤーの指定はいつも通り出走できます）<br>・自動出走・自動指定では、見込み斤量が基準より3kg以上重くなるレース（ハンデ・別定）には入らない<br>・国内の平地レースには勝ち時計が付き、成績欄で上がり3Fも見られます。上がりは脚質と末脚の強さで決まります<br>・コースレコード（競馬場×馬場×距離）とレースレコード（レースごと）はカレンダータブの「⏱ レコード」で見られます。更新の履歴は牧場年表タブの一番下に残ります<br>・レースレコード（レースごとの歴代最速、対象は国内の名前付きレース）は勝ち時計で更新され、馬の戦歴ではレコードのタイムが赤字＋Rで表示され、寸評にも残ります<br>・名馬列伝タブでは、G1級5勝以上かつ生涯賞金10億円以上の名馬の列伝が読めます。牧場初の重賞・G1勝ち馬は条件を問わず対象で、殿堂馬は馬のページから任意で追加もできます。列伝は現役を終えた時に自動で書かれ、繁殖・種牡馬を終えると産駒編が追記されます。馬のページではメモも書けます。一覧から除外すると列伝文は削除されます");
+    "レースは中央（JRA）・地方（Jpn重賞のみ）・海外（G1〜G3）があります。出走登録は3週先まで先行登録できます。<br>・未勝利の馬は新馬・未勝利戦だけに出られます<br>・海外の重賞に出るには、国内の重賞かリステッドで勝つか3着以内に入る必要があります<br>・クラスは勝ち数で上がり、4勝以上か重賞勝ちでオープン入りです<br>・レースでは毎回、故障の判定があります。基礎の確率は疲労で大きく変わり（30以下で0.4%、65で2.5%、85で15%、95超で28%）、調子が悪い（40以下）と1.5倍、斤量が重いと少し上がります。インブリードの濃い馬は疲労が低くても故障しやすく、最も濃い配合では1戦ごとに+8%されます。故障には名前があり（軽症：球節炎・蹄挫傷・フレグモーネ・鼻出血／重症：屈腱炎・骨折・蹄葉炎・繋靭帯炎）、名前ごとに休養期間と能力への影響が違います。故障歴は馬のページに残ります<br>・輸送でも疲労します。遠くの競馬場ほど大きく、2歳馬は1.5倍です<br>・疲労が100に達し、状態も50を切った馬は、出走すると競走中の故障で死亡することがあります（5%）。休んでいる間に死ぬことはありません。自動出走はそういう状態の馬を出さないので、実際に起きるのは無理に登録した時だけです<br>・3週連続で出走する「三連闘」になる登録をすると、確認の警告が出ます<br>・カレンダータブでは、過去に勝ったことのある重賞に「🏆制覇」の印が付きます（勝ち数と、最近勝った年・馬名も表示）。まだ勝っていない重賞探しに使えます<br>・馬の選択は、名前検索と絞り込み（⭐お気に入り／登録済みの馬だけ／出走できる馬だけ）と並び替え（年齢順・クラス順・名前順）ができます。⭐はお気に入りの印で、馬ごとに付け外しできます<br>・三冠路線（クラシック三冠・牝馬三冠・秋古馬三冠・ダート三冠・春古馬三冠）は、脚を勝つと残りの脚に優先候補が付き、その直前は路線外のレースを自動で足さなくなります<br>・3歳の牝馬は自動出走では牝馬限定戦に寄せて使います。オークス（2400m）に出られる牝馬は自動ではNHKマイルCに入らず、NHKマイルCに出た牝馬がその年にオークスへ回るローテも組みません。日本ダービーは、3歳で牡馬混合戦に勝ったことのある馬だけが進めます（手動登録とプレイヤーの指定はいつも通り出走できます）。4歳以上の牝馬は牝馬限定戦の路線を優先し、G1を勝った馬やトップレベルの馬は牡馬路線にも挑戦します<br>・3歳馬は自動出走では宝塚記念を使わず、自動指定でも避けます（手動登録とプレイヤーの指定では出走できます）<br>・JBC（クラシック／スプリント／レディスクラシック）とブリーダーズカップは開催地が毎年持ち回りになります（JBC2歳優駿は門別固定）<br>・G1級のレースを走った馬は8週間「休養」になり、その間は自動出走・自動指定がG1以外のレースを拾いません（手動登録とプレイヤーの指定はいつも通り出走できます）<br>・自動出走・自動指定では、見込み斤量が基準より3kg以上重くなるレース（ハンデ・別定）には入らない<br>・国内の平地レースには勝ち時計が付き、成績欄で上がり3Fも見られます。上がりは脚質と末脚の強さで決まります<br>・コースレコード（競馬場×馬場×距離）とレースレコード（レースごと）はカレンダータブの「⏱ レコード」で見られます。更新の履歴は牧場年表タブの一番下に残ります<br>・レースレコード（レースごとの歴代最速、対象は国内の名前付きレース）は勝ち時計で更新され、馬の戦歴ではレコードのタイムが赤字＋Rで表示され、寸評にも残ります<br>・名馬列伝タブでは、G1級5勝以上かつ生涯賞金10億円以上の名馬の列伝が読めます。牧場初の重賞・G1勝ち馬は条件を問わず対象で、殿堂馬は馬のページから任意で追加もできます。列伝は現役を終えた時に自動で書かれ、繁殖・種牡馬を終えると産駒編が追記されます。馬のページではメモも書けます。一覧から除外すると列伝文は削除されます");
   h += sec("🐴 障害競走",
     "平地とは別のキャリアとして、障害競走があります。舞台は中山・東京・京都・阪神・新潟・小倉・福島・中京で、障害未勝利（月に2〜3週だけ開催、週1〜2鞍）→ 障害オープン（年に20本ほど＋実名のOP特別）→ 障害重賞（J-GIII〜J-GI）の順に上がっていきます。<br>障害に出られるのは<b>距離適性の上限が3000m以上</b>の馬だけです（素質『稀代のジャンパー』の馬は例外で、距離適性に関係なく転向できます）。各馬には隠れた「障害適性」（○／−／✕）があり、相性欄にスタッフ予想が出て、障害を走ると確定します。障害ではスタミナと根性がものを言います。落馬・競走中止もあり、確率は適性で変わります（○1%／−3%／✕7%）。落馬した馬は半分の確率で故障します。<br>障害の賞金・勝ち数は平地と合算され、平地のクラスも上がります（平地の未勝利戦は、平地で勝っていなければ出られます）。J-GI（中山大障害・中山グランドジャンプ）はG1級として数え、殿堂入りの条件や制覇マークの対象になります。通常の自動出走は障害を対象にしませんが、馬ごとに「障害のみ出走」をONにした馬は障害レースだけを年4〜5戦（J-GI・J-GII中心）で自動出走します（この設定の馬は未勝利のまま4歳を迎えても引退しません。ONの間は平地のローテーション指定も、自動・手動を問わず登録されません）。通常の出走間隔は10週ですが、J-GI（中山大障害・中山グランドジャンプ）へは、前走の障害戦から4週（故障しやすい馬は8週）空いていれば間隔を待たずに出走します（前哨戦から本番へ進むための扱いです）。それ以外の馬の障害出走は手動登録かローテーション指定で。<br>自動転向もあります。未勝利馬は4歳の年始に、障害に行ける適性（距離上限3000m以上。ジャンパー持ちは不問）があれば引退ではなく障害へ転向します。勝ち馬でも、4歳の7月に平地の直近3走が全部6着以下だと、適性のある馬は障害へ転向します（G1を勝った馬は転向しません）。");
   h += sec("💰 国内G1の出走ライン",
@@ -7120,11 +7218,11 @@ function viewManual(){
   h += sec("💕 繁殖と配合",
     "種付けは2〜6月だけ。繁殖牝馬は4〜16歳が対象で、受胎率は9歳まで85%、その後下がって16歳で45%。14歳から出産のリスクが上がり、17歳で繁殖を引退します（死亡はありません）。子は年始に生まれます。<br>配合では相性（系統の特性の重なりなど）が産駒に影響します。種牡馬は世代交代していき（引退年齢は個体ごとに決まっていて、産駒が活躍すると延長されます）、引退した分は架空の新種牡馬が補充されます。<br><b>インブリード</b>：父母に共通の祖先がいると、その近さ（○×○）で危険度が付きます。ちゃんと走れる限界は <b>3×3</b> で、3×3でも故障リスクは少し上がります。それより近い配合は受胎率が下がり、故障リスクも大きく上がります（1×2は危険度・極高）。素質「タフガイ」の仔は故障リスクが1段軽くなり、3×2までなら走れます。配合画面の候補一覧と馬のページに危険度が表示されます。共通の祖先が2頭重なる配合（全兄妹など）は1段重く扱います。近い配合は自動種付けでの評価も下がり、選ばれにくくなります。なお、同じ祖先が3代目と4代目にいる配合（3×4／4×3）は「奇跡の血量」（血量18.75%）と呼ばれ、ペナルティなしで産駒の能力の中心が少し上がります。馬のページの血統には、危険度に関係なくすべてのクロスと血量が表示されます。近交の仔はパラメータの振れ幅も少し大きくなります。<br><b>継承性</b>：種牡馬には A〜C の「継承性」があり、産駒の能力の振れ幅を決めます。A は振れ幅が小さく、仔が父母の中心の近くに固まります。C は振れ幅が大きく、中心から大きく外れた大物も凡馬も出ます（中央に寄る性質自体は変わりません）。想定外の名馬は、幅の広い種牡馬の仔から生まれてきます。継承性は種牡馬の一覧と詳細で見られます。自家製種牡馬の継承性は、種牡馬入りのときに父の段階を中心とした抽選で決まります。メルトスイートだけは例外で、継承性は G——最もバラバラに振れます。<br>継承性は距離と馬場にも効きます。継承性が高いほど産駒の適性は父母の適性の範囲に収まり、低いほどズレます。ただし、どの種牡馬からも低い確率で「外の山」——父母の適性から大きく外れた産駒が生まれます。A の種牡馬からでも、1600m中心の配合から 2500m がベストの仔が生まれることがあります。G は段違いで、適性が大きく外れる産駒がかなりの割合で生まれます。");
   h += sec("🌳 系統と牝系",
-    "父系の系統特性（早熟寄り・スタミナ寄りなど）は言葉だけで表示され、配合に薄く影響します（母父は半分の効き）。<br>牝系は牝馬の子孫の広がりで育ちます。直仔5頭以上・子孫25頭以上・ポイント50以上で「候補」になり、年末時点で「3世代が同時に生きていて、直近25年の子孫にG1勝ち馬1頭と重賞勝ち馬2頭がいる」か、「重賞勝ち馬が出ている世代が3つある」と「○○系」として成立します。成立した称号は消えませんが、細ると「衰退中」と表示されます。血統タブで牝系の広がりが見られます。<br>牡馬の分家（子系統）：産駒からG1級勝ち馬が3頭出た種牡馬は、自分の系統（○○系）を立てます。分家にはファウンダーの競走特性から決まる「色」が2つ付き（裏側の弱さもセット）、配合では大系統の色に代わって一番近い分家の色が効きます（母父側は半分）。分家の下に分家が増えると親系統・祖系統・大系統へ格が上がりますが、色の強さは変わりません。種牡馬が1頭もいなくなった分家は消滅します。血統タブの「牡馬系統」で見られます。なお、現実に実績のある父系（ディープインパクト系・キングカメハメハ系など10系統）は、ゲーム開始時点から成立済みとして置かれています。<br>メルトスイートとカルストンライトオを組み合わせると...？");
+    "父系の系統特性（早熟寄り・スタミナ寄りなど）は言葉だけで表示され、配合に薄く影響します（母父は半分の効き）。<br>牝系は牝馬の子孫の広がりで育ちます。直仔5頭以上・子孫25頭以上・ポイント50以上で「候補」になり、年末時点で「3世代が同時に生きていて、直近25年の子孫にG1勝ち馬1頭と重賞勝ち馬2頭がいる」か、「重賞勝ち馬が出ている世代が3つある」と「○○系」として成立します。成立した称号は消えませんが、細ると「衰退中」と表示されます。繁殖を続けられる牝馬がいなくなった成立牝系は「閉じた」扱いになり、閉じてから50年経つと系統図から外れます。血統タブで牝系の広がりが見られます。<br>牡馬の分家（子系統）：産駒からG1級勝ち馬が3頭出た種牡馬は、自分の系統（○○系）を立てます。分家にはファウンダーの競走特性から決まる「色」が2つ付き（裏側の弱さもセット）、配合では大系統の色に代わって一番近い分家の色が効きます（母父側は半分）。分家の下に分家が増えると親系統・祖系統・大系統へ格が上がりますが、色の強さは変わりません。その系統の牡馬の産駒が途絶えた分家は消滅し、消滅から50年経つと系統図に出なくなります（記録自体は残ります）。大系統（○○系）の判定は、馬が生まれた時に父の系統を引き継ぐ形で記録されます。血統タブの「牡馬系統」で見られます。なお、現実に実績のある父系（ディープインパクト系・キングカメハメハ系など10系統）は、ゲーム開始時点から成立済みとして置かれています。<br>メルトスイートとカルストンライトオを組み合わせると...？");
   h += sec("🏇 騎手",
     "騎手には実在の騎手をモデルにした26人がいて（名前は架空）、歳を取り、50歳で引退します。引退すると、同苗字の二世か新人の騎手がデビューします。よく乗せる騎手は騎乗経験を積んで少しずつレベルが上がります（最大Lv5）。上がり方には個人差があり、若いうちに伸びるタイプ、晩年に伸びるタイプ、上限が低めのタイプがいます。レベルと、その馬の主戦騎手かどうかが、わずかに着差を後押しします。<br>各馬に一番多く乗った騎手が主戦です。馬のページと出走登録画面で騎手を指定でき、指定した騎手は自動出走でも優先して乗ります。騎手タブで現役騎手の成績が見られます。");
   h += sec("🏁 引退と種牡馬入り",
-    "引退の目安は成長型で違います（早熟は3歳の秋ごろ、普通は6歳前後、晩成は7歳以降）。10歳のシーズン終了が全馬の上限です。自動引退がONのときは毎月判定され、目安に達した馬はシーズン途中でも引退します（手動の場合は年末に確認します）。G1を勝った馬は、衰えが見えたら通常の目安より早く引退します（5勝以上の馬はさらに早めです）。<br>競走寿命の目安は、診療所を建設すると馬ページに「○歳の○ごろ」と表示され、目安が今年に来る馬は年始に通知されます。診療所を建設するとこの仕組み全体（見立て表示・年始通知・寿命引退）が動き始めます。自動引退がONの場合、目安に達した時点で前年まで好成績（1勝以上、または重賞で3着以内）だった馬は、好成績のまま引退します。4歳になって未勝利の馬は年末に引退します。<br>牡馬は引退時に、どの馬でも「種牡馬入り／売却／そのまま残す」から選べます（自動引退の場合は、重賞勝ちか生涯賞金1億円以上の馬だけが種牡馬入りします）。牝馬は繁殖入り（頭数上限内）か売却です。殿堂入り級の実績馬（生涯賞金15億円以上・G1級5勝以上・ダービー馬・三冠馬など）は自動引退・自動淘汰では売却されず、牡馬は牧場に残り、牝馬は枠が一杯なら殿堂級でない繁殖牝馬と入れ替わります。売却された馬も、引退時の成績が残っていて殿堂の条件を満たせば殿堂に載ります。殿堂入りの条件を満たした馬は、売却してもデータがそのまま残るので通常の詳細ページが開けます（それ以外の売却馬は、一覧の名前から売却時の記録が開けます）。引退売却の価格には、能力に加えて生涯賞金の5%が実績として上乗せされます。引退した馬は「牧場年表」タブの引退馬リストに残ります。<br>引退から50年が経つと、その馬の詳細ページは閉じられ、データは名前と生涯賞金だけが残ります（牝系のつながりがある繁殖牝馬は、血統のリンクも残ります）。殿堂馬・列伝馬・牧場記録の保持者は、詳細もデータも無期限で残ります。");
+    "引退の目安は成長型で違います（早熟は3歳の秋ごろ、普通は6歳前後、晩成は7歳以降）。10歳のシーズン終了が全馬の上限です。自動引退がONのときは毎月判定され、目安に達した馬はシーズン途中でも引退します（手動の場合は年末に確認します）。G1を勝った馬は、衰えが見えたら通常の目安より早く引退します（5勝以上の馬はさらに早めです）。重賞を勝った馬は、全盛期（ピーク後1年まで）を過ぎた後に今の力が実績の水準（G1勝ち＝G1級、G2勝ち＝G2級、G3勝ち＝G3級）を下回ると、自動引退がONなら引退します。<br>競走寿命の目安は、診療所を建設すると馬ページに「○歳の○ごろ」と表示され、目安が今年に来る馬は年始に通知されます。診療所を建設するとこの仕組み全体（見立て表示・年始通知・寿命引退）が動き始めます。自動引退がONの場合、目安に達した時点で前年まで好成績（1勝以上、または重賞で3着以内）だった馬は、好成績のまま引退します。4歳になって未勝利の馬は年末に引退します。<br>牡馬は引退時に、どの馬でも「種牡馬入り／売却／そのまま残す」から選べます（自動引退の場合は、重賞勝ちか生涯賞金1億円以上の馬だけが種牡馬入りします）。牝馬は繁殖入り（頭数上限内）か売却です。殿堂入り級の実績馬（生涯賞金15億円以上・G1級5勝以上・ダービー馬・三冠馬など）は自動引退・自動淘汰では売却されず、牡馬は牧場に残り、牝馬は枠が一杯なら殿堂級でない繁殖牝馬と入れ替わります。売却された馬も、引退時の成績が残っていて殿堂の条件を満たせば殿堂に載ります。殿堂入りの条件を満たした馬は、売却してもデータがそのまま残るので通常の詳細ページが開けます（それ以外の売却馬は、一覧の名前から売却時の記録が開けます）。引退売却の価格には、能力に加えて生涯賞金の5%が実績として上乗せされます。引退した馬は「牧場年表」タブの引退馬リストに残ります。<br>引退から50年が経つと、その馬の詳細ページは閉じられ、データは名前と生涯賞金だけが残ります（牝系のつながりがある繁殖牝馬は、血統のリンクも残ります）。殿堂馬・列伝馬・牧場記録の保持者は、詳細もデータも無期限で残ります。引退馬は30歳を超えると、年齢の表示が「-」になります。");
   h += sec("🏆 殿堂入り",
     "殿堂入りは、引退済みで <b>生涯賞金15億円以上</b>、または <b>G1（JpnI・海外G1含む）5勝以上</b> のどちらかを満たした馬です。牧場で初めて重賞を勝った馬と初めてG1を勝った馬は、条件にかかわらず殿堂入りします。<b>日本ダービーを勝った馬は、初制覇でなくても全員が称号「牧場の優駿」を得て殿堂入りします</b>。<b>三冠（クラシック三冠・ダート三冠）を達成した馬も、称号「三冠王」を得て殿堂入りします</b>（牝馬三冠・春古馬三冠・秋古馬三冠は三冠としては扱いません）。年表タブに殿堂馬が並びます。条件を満たさなくても、引退した馬のページや年末の引退確認から任意で殿堂入りさせることもできます（取り消しも可能で、任意の殿堂馬は詳細も無期限で残ります）。殿堂の下には「牧場記録」があり、賞金王・最多勝・G1級最多勝・最多出走・最多連勝・1走の最高賞金・最高齢勝利・障害最多勝の歴代記録が残ります。");
   h += sec("🌙 まったりモード",
@@ -7382,10 +7480,64 @@ function sireChainOf(name, depth){
   return chain;
 }
 function majorLineOfName(name){ return majorLineOfChain(sireChainOf(name)); }
+/* ================= 大系統の保存・継承（項目313・オーナー決定 2026-12-02） =================
+   従来は系統を名前で最大10世代辿って都度判定していたため、自家生産馬では辿りが
+   名簿種牡馬に届かず「系統不明」が常態化していた。系統は出生時に父から子へ保存して
+   受け継ぐものに変える。既存の馬・種牡馬は、レコードのグラフ（父名→種牡馬レコード）を
+   世代上限なしで辿って解決し、結果をレコードにキャッシュする（名前の衝突は従来どおり
+   最初の一致で解決する。実在の傍流など、どこにも寄せられない系統は null のまま＝仕様） */
 function stallionMajorLine(st){
   if(!st) return null;
-  const chain = [st.name, st.sire].concat(st.line||[]);
-  return majorLineOfChain(chain) || (st.sire ? majorLineOfName(st.sire) : null);
+  if(st._ml !== undefined) return st._ml;
+  let m = majorLineOfChain([st.name, st.sire].concat(st.line || []));
+  if(!m && st.sire) m = resolveMajorOfName(st.sire);
+  st._ml = m || null;
+  return st._ml;
+}
+function resolveMajorOfName(name){
+  if(!name) return null;
+  const hasS = typeof S !== "undefined" && !!S;
+  if(hasS){
+    if(!S._majorCache) S._majorCache = {};
+    if(name in S._majorCache) return S._majorCache[name];
+    S._majorCache[name] = null; /* 循環・同名参照のガード（解決中は null で仮置き） */
+  }
+  let m = null;
+  const st = (hasS && S.stallions ? S.stallions.find(s=>s.name===name) : null) || (typeof DATA !== "undefined" && DATA.stallions ? DATA.stallions.find(s=>s.name===name) : null);
+  if(st) m = stallionMajorLine(st);
+  if(!m && hasS){
+    const hh = (S.horses || []).find(x=>x.name===name && !x.reduced);
+    if(hh) m = majorLineOfHorse(hh);
+  }
+  if(!m) m = majorLineOfName(name); /* テンプレ・PEDIGREE 系の従来経路（最終手段） */
+  if(hasS) S._majorCache[name] = m || null;
+  return m || null;
+}
+function majorLineOfHorse(h){
+  if(!h) return null;
+  if(h._ml !== undefined) return h._ml;
+  let m = null;
+  if(h.sire) m = resolveMajorOfName(h.sire);
+  h._ml = m || null;
+  return h._ml;
+}
+/* その馬が属する分家（断絶判定・継承用）：父系を辿って最初に当たる分家。消滅した分家も含む
+   （branchOfSire は配合用に消滅分家を飛ばすが、血の所属は消滅しても変わらないため） */
+function branchIdOfHorse(h){
+  if(!h) return null;
+  if(h.branchId !== undefined) return h.branchId;
+  let id = null;
+  if(h.sire){ for(const n of sireChainOf(h.sire)){ const b = branchByFounder(n); if(b){ id = b.id; break; } } }
+  h.branchId = id;
+  return id;
+}
+function rawBranchIdOfStallion(st){
+  if(!st) return null;
+  if(st._br !== undefined) return st._br;
+  let id = null;
+  for(const n of sireChainOf(st.name)){ const b = branchByFounder(n); if(b){ id = b.id; break; } }
+  st._br = id;
+  return id;
 }
 /* 系統の個性テーブル（内部数値・プレイヤーには見せない）：
    dist=距離中心の寄せ(m)、surf=馬場の寄せ(pp。+は芝寄り／−はダート寄り)、
@@ -7785,7 +7937,7 @@ function foundBranch(sireName){
   if(S.branchSeq == null) S.branchSeq = 0;
   let parentBranch = null;
   for(const n of sireChainOf(sireName).slice(1)){ const b = branchByFounder(n); if(b){ parentBranch = b.id; break; } }
-  const br = { id:"br" + (++S.branchSeq), founder:sireName, parentBranch, major:majorLineOfName(sireName), tier:1, traits:deriveBranchTraits(sireName), year:S.year, extinct:false };
+  const br = { id:"br" + (++S.branchSeq), founder:sireName, parentBranch, major:resolveMajorOfName(sireName), tier:1, traits:deriveBranchTraits(sireName), year:S.year, extinct:false, extinctYear:null }; /* 項目313：大系統は保存・継承方式で解決する */
   S.branches[br.id] = br;
   return br;
 }
@@ -7862,7 +8014,7 @@ function branchParentLabel(br){
   return (br.major || "系統不明") + "の分家";
 }
 /* 年末判定：昇格は傘下センサス（各分家は到達した一番上の段で数える。段は下がらない）、
-   消滅は「その系統の種牡馬が1頭もいない」こと（傘下の種牡馬は上の系統も生かす） */
+   消滅は項目314で男系産駒ベースに変更（その系の牡の産駒が切れたら終わり。傘下の産駒は上の系統も生かす） */
 function branchYearEnd(){
   if(!S.branches) return;
   const all = Object.values(S.branches);
@@ -7884,19 +8036,34 @@ function branchYearEnd(){
     }
     if(!changed) break;
   }
+  /* 項目314（オーナー決定 2026-12-02）：断絶判定は「今うちで供用中の種牡馬がいるか」ではなく
+     男系の産駒で見る。その系の牡の産駒（若馬・現役・供用中の種牡馬）が切れたら終わり。
+     娘経由（母父）は父系ではないので数えない。子孫分家が生きていれば先祖の系統も生きる */
   const aliveIds = new Set();
-  for(const st of activeStallions()){
-    let br = branchOfSire(st.name);
-    while(br){ aliveIds.add(br.id); br = br.parentBranch ? S.branches[br.parentBranch] : null; }
+  const standingNames = new Set(activeStallions().map(st=>st.name));
+  for(const h of S.horses){
+    if(h.sex !== "牡" || h.reduced) continue;
+    const carries = h.status === "foal" || h.status === "yearling" || (h.status === "racehorse" && !h.retired) || (h.status === "stallion" && standingNames.has(h.name));
+    if(!carries) continue;
+    const bid = branchIdOfHorse(h);
+    if(bid) aliveIds.add(bid);
   }
-  for(const b of all) if(!b.extinct && !aliveIds.has(b.id)) b.extinct = true;
+  for(const st of activeStallions()){ const bid = rawBranchIdOfStallion(st); if(bid) aliveIds.add(bid); }
+  for(const id of [...aliveIds]){ let b = S.branches[id]; while(b && b.parentBranch){ b = S.branches[b.parentBranch]; if(b) aliveIds.add(b.id); } }
+  for(const b of all){
+    if(aliveIds.has(b.id)){ if(b.extinct){ b.extinct = false; b.extinctYear = null; } }
+    else if(!b.extinct){ b.extinct = true; b.extinctYear = S.year; }
+  }
 }
 function branchTreeHtml(){
-  const all = S.branches ? Object.values(S.branches) : [];
+  const allRecs = S.branches ? Object.values(S.branches) : [];
+  /* 項目315（オーナー決定 2026-12-02）：断絶から50年経った分家は系統図に出さない（データは残す） */
+  const all = allRecs.filter(b => !(b.extinct && b.extinctYear != null && (S.year - b.extinctYear) >= 50));
+  const shownIds = new Set(all.map(b=>b.id));
   let html = "<h3>🌳 牡馬系統（分家 " + all.length + "）</h3>";
   if(!all.length) return html + "<div class='sub'>まだ分家は立っていません。産駒からG1級勝ち馬が3頭出た種牡馬が、自分の系統を立てます。</div>";
   html += "<div class='sub'>「－／＋」で分家の枝を畳んだり開いたりできます。</div>";
-  const depth = b => { let d = 0, cur = b; while(cur && cur.parentBranch && S.branches[cur.parentBranch]){ d++; cur = S.branches[cur.parentBranch]; } return d; };
+  const depth = b => { let d = 0, cur = b; while(cur && cur.parentBranch && shownIds.has(cur.parentBranch)){ d++; cur = S.branches[cur.parentBranch]; } return d; }; /* 項目315：隠れた親は段差に数えない */
   function descCount(id){ let n = 0; for(const c of (childrenOf[id] || [])){ n += 1 + descCount(c.id); } return n; }
   const rowOf = b => "<div style='margin-left:" + (depth(b) * 18) + "px;'>"
     + ((childrenOf[b.id] || []).length ? "<button class='ltoggle' data-btoggle='" + b.id + "'>" + (branchCollapsed.has(b.id) ? "＋" : "－") + "</button>" : "")
@@ -7907,7 +8074,7 @@ function branchTreeHtml(){
   const byYear = (a, b) => (a.year - b.year) || (a.id < b.id ? -1 : 1);
   const childrenOf = {}, roots = [];
   for(const b of all){
-    if(b.parentBranch && S.branches[b.parentBranch]) (childrenOf[b.parentBranch] || (childrenOf[b.parentBranch] = [])).push(b);
+    if(b.parentBranch && shownIds.has(b.parentBranch)) (childrenOf[b.parentBranch] || (childrenOf[b.parentBranch] = [])).push(b);
     else roots.push(b);
   }
   for(const k of Object.keys(childrenOf)) childrenOf[k].sort(byYear);
@@ -8136,6 +8303,45 @@ function evaluateLinesYearEnd(){
     } /* 項目254：2年連続は廃止。スナップショット（厚み）か世代連続（3世代）のどちらかで確立 */
   }
   if(S.lineGf) S.lineGf = false; /* 経過措置は最初の年末判定までで終わり */
+  pruneClosedLines(); /* 項目316：閉じた牝系の削除 */
+}
+/* 牝系が「閉じた」か：繁殖を続けられる牝馬が残っていない状態。繁殖中の牝馬（繁殖引退の
+   確定前を含む）か、これから繁殖に入れる牝馬（幼駒・現役競走馬の牝馬）がいれば閉じていない。
+   売却された牝馬は産駒を残さない（裏シミュレーションは競走のみ）ので数に入らない */
+function lineClosed(L){
+  for(const h of L.members){
+    if(h.status === "broodmare" && !h.breedRetired) return false;
+    if(h.sex === "牝" && (h.status === "foal" || h.status === "yearling" || (h.status === "racehorse" && !h.retired))) return false;
+  }
+  return true;
+}
+/* 項目316（オーナー決定 2026-12-02）＋項目317改訂（同日・オーナー指示「閉じてから50年」）：
+   閉じた牝系は、閉じてから50年経った年末に削除する。閉じた年は lineState.closedYear に
+   記録する（一度閉じたら戻らない：繁殖に入れる牝馬が残っていない以上、新しい構成員が
+   生まれる経路が無い。コードには安全策として解除処理が残っているが、発動する経路は無い）。
+   削除時はスタブ化した構成員を一緒に消し、まだ詳細の残る馬と殿堂馬・列伝馬・牧場記録の
+   保持者は個体として残す（系統の登録だけ外れる）。
+   項目318：初回判定で全員スタブの系を50年経過とみなす移行措置は、オーナー方針
+   「旧セーブは気にしない・そのためにコードを増やさない」で削除した */
+function pruneClosedLines(){
+  if(!S.lineState) return;
+  const holders = new Set();
+  for(const r of farmRecords()) if(!r.sold && r.h) holders.add(r.h.id);
+  const targets = [];
+  for(const L of femaleLines()){
+    const st = S.lineState[L.founder.id];
+    if(!st || !st.estYear) continue;
+    if(!lineClosed(L)){ st.closedYear = null; continue; }
+    if(st.closedYear == null) st.closedYear = S.year;
+    if(S.year - st.closedYear >= 50) targets.push(L);
+  }
+  if(!targets.length) return;
+  for(const L of targets){
+    S.horses = S.horses.filter(h => !L.memberIds.has(h.id) || !h.reduced || isHof(h) || h.den || holders.has(h.id));
+    delete S.lineState[L.founder.id];
+    topic("🍂 " + L.name + " は子孫が途絶えたため、系統図から外れました");
+  }
+  _linesCache = null; _kidsCache = null;
 }
 function establishedLines(){
   return femaleLines()
@@ -8255,7 +8461,8 @@ function retireColtCore(h, toStud){
     const hbGrandam = damH ? (damH.dam || null) : null;
     const hbGbms = damH ? (damH.gbms || null) : null;
     const sireGrade78 = (()=>{ const sr = S.stallions.find(x=>x.name===h.sire); return sr ? inheritOf(sr) : inheritOf({ name: h.sire || "" }); })(); /* v7.8：継承性の抽選は父の段階が中心 */
-    S.stallions.push({name:h.name, sire:h.sire, dam:h.dam, bms:hbBms, grandam:hbGrandam, gbms:hbGbms, pace: paceOf(h), /* v3.8：種牡馬入り時に仕上がりの個体差も引き継ぐ */
+    const hbOwnBr = branchByFounder(h.name); /* 項目314：本人がファウンダーなら自分の分家、でなければ父から受け継いだ所属 */
+    S.stallions.push({name:h.name, sire:h.sire, dam:h.dam, bms:hbBms, grandam:hbGrandam, gbms:hbGbms, pace: paceOf(h), _ml: majorLineOfHorse(h), _br: hbOwnBr ? hbOwnBr.id : branchIdOfHorse(h), /* v3.8：種牡馬入り時に仕上がりの個体差も引き継ぐ／項目313・314：系統と分家の所属は馬から引き継ぐ */
       bmsLine: hbBms ? sireChainOf(hbBms).slice(0,3) : [],
       region:"domestic", surface:h.surface, surfT: bornSurfMarkOf(h, "芝"), surfD: bornSurfMarkOf(h, "ダート"), dist:[h.distMin, bornDistMaxOf(h)], growth:h.growth, gtype:gtypeOf(h), inherit: rollInherit(sireGrade78), fee_tier:"B", fresh:true, jizoku: !!h.jizoku, /* v3.9：馬場適性マークも引き継ぐ／v7.2：調教で広げた適性は引き継がないため生まれつきの値で作る */
       birthYear:h.birthYear, retireAge:(S.year - h.birthYear) + 19, retired:false, fictional:false, studStart:S.year, pow: powGrade(h.pow != null ? h.pow : 70)}); /* v8.0：パワーのグレードも引き継ぐ */
@@ -8369,6 +8576,22 @@ function g1EarlyRetireDue(h){
   /* v5.2（オーナー指摘）：ピークを過ぎて下降に入っていること。成熟度だけでは「まだ成長途中」と「衰え」を区別できず、超晩成のG1勝ち馬が5歳で誤って引退した（マグナドーベルの件） */
   if(yearsPastPeak(h) <= 0) return false;
   return w >= 5 ? m <= 0.90 : m <= 0.85;
+}
+/* 実績フロア外れ引退（項目346・オーナー決定 2026-12-04）：重賞勝ち馬は実績フロア
+   （G1勝ち→9／G2勝ち→8／G3勝ち→6）がピーク後1年まで現在レベルを下支えするが、
+   期間が過ぎて現在のレベルがフロアを下回ったら、その馬は勝った格の一つ下でも
+   勝てていない状態（G2勝ちはフォームを9に保つため、割るのは未勝利の馬だけ）。
+   G1勝ち馬は斤量の自動回避とG1のレベル門で行き場を失い「引退も出走もできない」
+   状態になるため、下支えが外れた時点で引退させる（オーナー判断：そこまで負けて
+   いるならG2も勝てない。繁殖入りを1年遅らせない）。格の範囲は縛らない。
+   processMonthlyRetirements 経由なので自動引退ON（まったり）のときだけ働き、
+   手動プレイでは一切発動しない */
+function floorDropRetireDue(h){
+  if(!h || h.status !== "racehorse" || h.retired) return false;
+  const fl = careerFloorLevel(h);
+  if(fl <= 0) return false;
+  if(primeFloorActive(h)) return false;
+  return autoTargetLevel(h) < fl;
 }
 /* 売却の実体（DOMなし）：資金加算＋売却記録＋除去。トピックは呼び出し側が文脈に合わせて出す */
 function sellHorseCore(h, price){
@@ -8531,6 +8754,7 @@ function processMonthlyRetirements(){
   for(const h of [...S.horses]){
     if(h.status !== "racehorse" || h.retired) continue;
     if(g1EarlyRetireDue(h)){ notice("🏆 " + h.name + "（G1 " + g1WinCount(h) + "勝）は衰えが見えたため、前倒しで引退します"); autoRetireHorse(h); }
+    else if(floorDropRetireDue(h)){ notice("📉 " + h.name + " は全盛期を過ぎ、実績の格を保てなくなったため引退します"); autoRetireHorse(h); } /* 項目346 */
     else if(lifespanFormRetireDue(h)){ notice("🏁 " + h.name + " は競走寿命の目安に達し、前年までの好成績のまま引退します"); autoRetireHorse(h); } /* v6.7 */
     else if(inRetireZone(h) && autoRetireDue(h, ageOf(h) + (S.month-1)/12)) autoRetireHorse(h);
   }
@@ -8800,7 +9024,7 @@ function openHorse(id){
     if(h.den && !h.denExcluded) actions += "<div class='topic' style='margin-top:10px;'><b>🏆 名馬列伝</b><p style='line-height:1.9; margin:6px 0;'>" + h.den.text + "</p><textarea id='denMemo' rows='2' style='width:100%; box-sizing:border-box;' placeholder='この馬へのメモ（自由に書けます）'>" + denEsc(h.den.memo || "") + "</textarea><div style='margin-top:4px;'><button id='denMemoBtn' class='ghost'>メモを保存</button> <button id='denExcludeBtn' class='ghost'>一覧から除外</button></div></div>"; /* v8.5 */
   }
   $("#horseModalBox").innerHTML = "<div class='flex' style='justify-content:space-between;'><h2 style='margin:0;'>" + h.name + legendBadgeHtml(h) + titleBadgeHtml(h) + talentBadgeHtml(h) + "</h2><button onclick='document.querySelector(\"#horseModal\").style.display=\"none\"'>閉じる</button></div>"
-    + "<dl class='kv'><dt>性・年齢</dt><dd>"+h.sex+"・"+ageOf(h)+"歳</dd><dt>状態</dt><dd>"+statusJa(h)+(isInjured(h) ? "（🚑 故障で休養中・あと約"+(h.injuredUntil-absWeek())+"週）" : "")+(h.studRetired ? "（種牡馬引退）" : "")+(h.breedRetired ? "（繁殖引退）" : "")+"</dd>"
+    + "<dl class='kv'><dt>性・年齢</dt><dd>"+h.sex+"・"+ageLabel(h)+"</dd><dt>状態</dt><dd>"+statusJa(h)+(isInjured(h) ? "（🚑 故障で休養中・あと約"+(h.injuredUntil-absWeek())+"週）" : "")+(h.studRetired ? "（種牡馬引退）" : "")+(h.breedRetired ? "（繁殖引退）" : "")+"</dd>"
     + (h.talent ? "<dt>二つ名</dt><dd>🌟 『" + talentName(h) + "』<span class='sub'> ― " + TALENTS[h.talent].desc + "</span></dd>" : "")
     + "<dt>血統</dt><dd>父 "+h.sire+" ／ 母 "+h.dam+" ／ 母父 "+h.bms+"</dd>"
     + familyLineRow(h)
@@ -9011,6 +9235,6 @@ $("#importFile").onchange = (ev) => {
 $("#horseModal").onclick = e => { if(e.target.id==="horseModal") e.target.style.display="none"; };
 boot();
 </script>
-<footer>競馬シミュレーター（趣味） v1.00.4</footer>
+<footer>競馬シミュレーター（趣味） v1.00.5</footer>
 </body>
 </html>
