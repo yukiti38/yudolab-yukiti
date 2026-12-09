@@ -534,6 +534,8 @@ function farmFoalName(){
      両用＝どちらの要素にもなる（名前語彙の両用と同じ扱い）。名前は常に2要素 */
   const pos = S.kanmuriPos || "front";
   const used = new Set(S.horses.map(h=>h.name));
+  for(const h of S.rivalHorses || []) used.add(h.name); /* v2.1：他牧場の現役馬とも重複させない */
+  for(const r of S.soldHorses || []) if(soldHof(r)) used.add(r.name); /* v2.1：売却済みの殿堂馬とも重複させない */
   /* 鏡形（パルコハルスター↔ハルスターパルコ）は同じ構成として排除する：片方が使用済みなら反対向きも使わない */
   const mirrorOf = n => n.startsWith(k) ? n.slice(k.length) + k : n.endsWith(k) ? k + n.slice(0, n.length - k.length) : null;
   const ok = n => n.length <= 9 && !used.has(n) && !used.has(mirrorOf(n) || ""); /* 馬名は冠名込みで9文字以内（v3.0） */
@@ -564,6 +566,8 @@ function foalName(){
     for(const h of S.candidates || []) used.add(h.name);
     for(const h of S.salePool || []) used.add(h.name);
     for(const h of S.giftQueue || []) used.add(h.name);
+    for(const h of S.rivalHorses || []) used.add(h.name); /* v2.1：他牧場の現役馬とも重複させない（オーナー決定 2026-12-09） */
+    for(const r of S.soldHorses || []) if(soldHof(r)) used.add(r.name); /* v2.1：売却済みの殿堂馬とも重複させない */
   }
   for(let i=0;i<60;i++){ const f = pick(FOAL_FRONTS), b = pick(FOAL_BACKS); if(!namePairValid(f, b)) continue; const n = f+b; if(n.length <= 9 && !used.has(n)) return n; }
   for(const a of FOAL_FRONTS) for(const b of FOAL_BACKS){ if(!namePairValid(a, b)) continue; const n = a+b; if(n.length <= 9 && !used.has(n)) return n; }
