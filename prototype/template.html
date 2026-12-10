@@ -220,8 +220,8 @@
       <button data-tab="den">🏆 名馬列伝</button>
       <button data-tab="facility">🏠 牧場施設</button>
       <button data-tab="lineage">🌳 血統</button>
-      <button data-tab="rivals">🏯 他牧場</button>
       <button data-tab="ratings">📊 レーティング</button>
+      <button data-tab="rivals">🏯 他牧場</button>
       <button data-tab="jockeys">🏇 騎手</button>
       <button data-tab="calendar">📅 カレンダー</button>
       <button data-tab="manual">📖 マニュアル</button>
@@ -5225,7 +5225,7 @@ function rivalYearEnd(){
 }
 function viewRivals(){
   /* 項目356：レーティングのランキングはレーティングタブへ分離（オーナー指示）。ここは他牧場の成績そのまま */
-  let html = "<h3 style='margin-top:0;'>他牧場（テスト版）</h3>";
+  let html = "<h3 style='margin-top:0;'>他牧場</h3>";
   html += "<div class='sub'>他牧場の馬は重賞・リステッドに名前を持って出走します。他牧場の馬にも血統があり、売却した繁殖牝馬はセリで他牧場が買って繁殖を続けます。レーティングのランキングは「レーティング」タブにあります。</div>";
   html += "<h4>他牧場</h4><table><tr><th>牧場</th><th>現役</th><th>重賞勝ち（今年／通算）</th><th>最高レーティング馬</th></tr>"
     + (S.rivalFarms || []).map((f, i) => {
@@ -5241,7 +5241,7 @@ function viewRivals(){
 }
 function viewRatings(){
   /* 項目356：レーティング専用タブ（他牧場タブから分離）。馬名から詳細が開ける（他牧場馬は読み取り専用） */
-  let html = "<h3 style='margin-top:0;'>レーティング（テスト版）</h3>";
+  let html = "<h3 style='margin-top:0;'>レーティング</h3>";
   html += "<div class='sub'>重賞・リステッドの各走のパフォーマンスから付くレーティング（数字）の一覧です。馬名を押すと詳細が開きます。引退した他牧場の馬は、歴代レーティングと系統の記録にだけ残ります。</div>";
   const rows = [];
   for(const h of S.horses){
@@ -8721,6 +8721,7 @@ function bindTab(){
     if(branchCollapsed.has(id)) branchCollapsed.delete(id); else branchCollapsed.add(id);
     render();
   }); /* v7.7.2：牡馬系統の折りたたみ */
+  document.querySelectorAll("[data-bsec]").forEach(el => el.onclick = () => { branchSectionCollapsed = !branchSectionCollapsed; render(); }); /* 牡馬系統セクション全体の折りたたみ */
 }
 /* 牡馬系ライン（v0.41）：種牡馬データの line（父父〜）と特別牝馬の父系・母父系から、名前→父の対応表を作る */
 const PEDIGREE_LINES = {};
@@ -9451,9 +9452,10 @@ function branchTreeHtml(){
   /* 項目315（オーナー決定 2026-12-02）：断絶から50年経った分家は系統図に出さない（データは残す） */
   const all = allRecs.filter(b => !(b.extinct && b.extinctYear != null && (S.year - b.extinctYear) >= 50));
   const shownIds = new Set(all.map(b=>b.id));
-  let html = "<h3>🌳 牡馬系統（分家 " + all.length + "）</h3>";
+  let html = "<h3>" + (all.length ? "<button class='ltoggle' data-bsec>" + (branchSectionCollapsed ? "＋" : "－") + "</button> " : "") + "🌳 牡馬系統（分家 " + all.length + "）</h3>";
   if(!all.length) return html + "<div class='sub'>まだ分家は立っていません。産駒からG1級勝ち馬が3頭出た種牡馬が、自分の系統を立てます。</div>";
-  html += "<div class='sub'>「－／＋」で分家の枝を畳んだり開いたりできます。</div>";
+  if(branchSectionCollapsed) return html; /* v2.1（オーナー指示 2026-12-10）：牡馬系統は見出しのボタンで全体を畳める */
+  html += "<div class='sub'>見出しのボタンで系統全体を、「－／＋」で分家の枝を畳んだり開いたりできます。</div>";
   const depth = b => { let d = 0, cur = b; while(cur && cur.parentBranch && shownIds.has(cur.parentBranch)){ d++; cur = S.branches[cur.parentBranch]; } return d; }; /* 項目315：隠れた親は段差に数えない */
   function descCount(id){ let n = 0; for(const c of (childrenOf[id] || [])){ n += 1 + descCount(c.id); } return n; }
   const rowOf = b => "<div style='margin-left:" + (depth(b) * 18) + "px;'>"
@@ -9552,7 +9554,8 @@ function produceSection(h){
    売却した馬は S.horses から消えるため、系図・頭数は「現在の所有馬」の範囲で数える（仕様として受容）。
    establishedLines() を系図ビューと馬ページの「牝系」表示の両方が使うので、両者は食い違わない。 */
 let lineCollapsed = new Set();
-let branchCollapsed = new Set(); /* v7.7.2：牡馬系統の折りたたみ状態（牝系と同じくセッション内のみ） */
+let branchCollapsed = new Set();
+let branchSectionCollapsed = false; /* 牡馬系統セクション全体の折りたたみ（セッション内のみ） */ /* v7.7.2：牡馬系統の折りたたみ状態（牝系と同じくセッション内のみ） */
 /* 母馬の解決（v3.4）：出生時に刻まれた damId があればそれが正。無い旧セーブの馬は
    名前＋生年で解決する（その名前の牝馬のうち、その仔の出生時に4〜17歳だった馬を優先し、
    複数いれば若い方）。始祖より前に生まれた馬が系統に紛れる同名衝突を防ぐ */
