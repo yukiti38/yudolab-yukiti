@@ -4180,6 +4180,7 @@ function pushFig(o, fig){
       } }
     if(af > ceil2) af = o.rating == null ? ceil2 : Math.min(af, Math.max(ceil2, o.rating));
   }
+  if(af < 40) af = 40; /* v2.1（オーナー決定 2026-12-10）：評価値の下限は40。保持レートも結果として40を割らない。fig 自体には付けない */
   (o.afHist = o.afHist || []).push({ abs: absWeek(), y: S.year, af }); /* 試作（平均・3走窓）：頭打ち適用後の評価値 af の履歴 */
   if(o.afHist.length > 3) o.afHist = o.afHist.slice(-3); /* 窓は直近3走分 */
   o.rating = Math.round(o.afHist.reduce((a, e) => a + e.af, 0) / o.afHist.length); /* 保持レート＝窓内の af の平均 */
