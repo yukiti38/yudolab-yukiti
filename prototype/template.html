@@ -413,26 +413,28 @@ function regionalWins(h, region){
   }
   return n;
 }
-/* 賞金（1着〜5着、万円）＝グレード別の設計値 */
-/* 海外の賞金水準（国内同格比）。実際の各国の賞金規模感をもとにした設計値 */
-const COUNTRY_PRIZE = {"サウジアラビア":2.5, "アメリカ":2.2, "アラブ首長国連邦":2.0, "香港":1.8, "オーストラリア":1.5, "イギリス":1.4, "フランス":1.3, "アイルランド":1.2, "カナダ":1.2, "ドイツ":1.0, "イタリア":0.9, "ニュージーランド":0.8};
+/* 賞金（1着〜5着、万円）。名前のあるレースは実績1着賞金（prize_first）。
+   生成レースは実際の水準の固定値：国内はJRA公式の一般競走1着本賞（2026年）、
+   海外地域は実勢の代表値（アメリカ／欧州のMaiden・条件戦）。国別係数と名前ハッシュの
+   ばらつきは廃止（2026-12-12。海外605件に実額が入り、係数は生成レースを膨らませるだけになっていた） */
 function prizeTable(race){
-  /* 海外レースは racedb 2025 の実１着賞金（円換算・万円）があればそれを使う */
   if(race.prize_first){
     const f = race.prize_first;
     return [f, Math.round(f*0.4), Math.round(f*0.25), Math.round(f*0.15), Math.round(f*0.1)];
   }
   const g = race.grade;
-  const seed = 0.85 + (hashStr(race.name||"") % 40)/100;
-  let base;
-  if(g==="GI"||g==="JpnI") base = 20000; else if(g==="GII"||g==="JpnII") base = 10000;
-  else if(g==="GIII"||g==="JpnIII") base = 6000; else if(g==="J-GI") base = 6600; else if(g==="J-GII") base = 4500; else if(g==="J-GIII") base = 3200; else if(g==="L") base = 2600;
-  else if(g==="OP") base = 2200; else if(g==="3勝クラス") base = 1800;
-  else if(g==="2勝クラス"||g==="条件戦") base = 1100; else if(g==="1勝クラス") base = 800;
-  else if(g==="未勝利" && race.surface==="障害") base = 780; /* v5.0：障害未勝利の実額水準 */
-  else base = 550;
-  if(race.sector==="overseas") base *= (COUNTRY_PRIZE[race.country] || 1.6);
-  const first = Math.round(base*seed);
+  let first;
+  if(race.regional){
+    first = race.regional === "アメリカ" ? (g === "条件戦" ? 800 : 600) : (g === "条件戦" ? 300 : 200);
+  } else if(g === "新馬"){
+    first = race.conditions === "2歳" ? 780 : 650;
+  } else if(g === "未勝利"){
+    first = race.surface === "障害" ? 840 : 590;
+  } else if(g === "1勝クラス") first = 820;
+  else if(g === "2勝クラス") first = 1190;
+  else if(g === "3勝クラス") first = 1810;
+  else if(g === "OP" && race.surface === "障害") first = 1430;
+  else first = 590;
   return [first, Math.round(first*0.4), Math.round(first*0.25), Math.round(first*0.15), Math.round(first*0.1)];
 }
 function rivalStrengthBase(race){
@@ -10638,6 +10640,6 @@ $("#importFile").onchange = (ev) => {
 $("#horseModal").onclick = e => { if(e.target.id==="horseModal") e.target.style.display="none"; };
 boot();
 </script>
-<footer>競馬シミュレーター（趣味） v2.2</footer>
+<footer>競馬シミュレーター（趣味） v2.3</footer>
 </body>
 </html>
