@@ -969,49 +969,11 @@ function inheritCentre(avg){
   return 65 + 20 * (1 - Math.exp(-0.0325 * d));
 }
 function setParams(h, spd, sta, gut){ const cp = h.superMax ? (v)=>clamp(Math.round(v),1,150) : clampParam; h.spd = cp(spd); h.sta = cp(sta); h.gut = cp(gut); syncAbility(h); }
-function paramsFromAbility(h){
-  if(h.superMax){ h.spd = 115; h.sta = 115; h.gut = 115; h.pow = 115; h.ability = 115; return; }
-  const a = h.ability || 70;
-  setParams(h, a + irnd(-6,6), a + irnd(-6,6), a + irnd(-6,6));
-  h.pow = clampParam(polarisePow(a + irnd(-6,6))); /* v8.0：パワーも同時に用意する */
-  syncAbility(h);
-}
 function ensureParams(){
   if(!S) return;
-  if(!["easy", "normal", "hard"].includes(S.raceDifficulty)) S.raceDifficulty = "normal"; /* 項目297（migrateV029 と二重化：どちらを経由しても正規化される） */
+  if(!["easy", "normal", "hard"].includes(S.raceDifficulty)) S.raceDifficulty = "normal"; /* 項目297：レース難度の正規化 */
   if(!Array.isArray(S.ovTargets)) S.ovTargets = []; /* 項目298 */
   else if(typeof OV_TARGET_ROUTES !== "undefined") S.ovTargets = S.ovTargets.filter(id => OV_TARGET_ROUTES.some(r => r.id === id));
-  for(const h of S.horses){
-    if(h.spd == null) paramsFromAbility(h);
-    ensureDev(h); /* v8.0：現在値（dev）を持たない馬は年齢相応の進み具合で用意する */
-    if(!h.coat) h.coat = randomCoat();
-    if(h.temp == null){ h.temp = newTemp(); h.quirk = rollQuirk(h.temp); }
-    if(!h.rankBase) h.rankBase = { spd: effRank(h,"spd"), sta: effRank(h,"sta"), gut: effRank(h,"gut"), pow: powGrade(paramNow(h, "pow")) };
-    ensureAffinities(h);
-    ensureTraits(h); /* v6.0：馬特性（旧セーブの馬にも割り当てる） */
-    ensureWeight(h);
-    if(h.ovPts == null){ /* 項目272/273：遠征凍結ポイントの旧セーブ補完（海外の着順だけで再計算。国内成績では戻らない） */
-      let p = 0;
-      for(const r of (h.results || [])){
-        if(overseasRaceByName(r.race)) p = Math.max(0, p + ovFinishPoints(r.finish));
-      }
-      h.ovPts = p;
-    }
-    if(h.deepF == null) h.deepF = 0; /* 項目285：芯疲労の旧セーブ補完 */
-    if(h.g1Wins == null){ /* 項目289：勝ち数カウンター等の旧セーブ補完（戦績から1回だけ数える。以後はレース時に加算） */
-      let g1 = 0, gd = 0, fl = 0, derby = false;
-      for(const r of (h.results || [])){
-        if(r.finish !== 1) continue;
-        if(isG1Grade(r.grade)) g1++;
-        if(GRADED_SET.includes(r.grade)) gd++;
-        const lv = raceLevelOf(r.grade); const f = lv >= 10 ? 9 : lv >= 8 ? 8 : lv >= 6 ? 6 : 0; if(f > fl) fl = f;
-        if(r.race === "日本ダービー" && (!r.course || r.course === "東京")) derby = true;
-      }
-      h.g1Wins = g1; h.gradedWins = gd; h.floorLv = fl; h.derbyWin = derby;
-      h.crownWin = !!h.crown3 || crownRouteDone(h);
-    }
-  }
-  for(const st of S.stallions){ stallionGen(st); if(!st.coat) st.coat = randomCoat(); }
 }
 /* 遺伝基礎値（v0.50 新スケール）：種牡馬ティア／繁殖牝馬ランク共通。中心は平均65へ寄せる */
 const TIER_BASE = { S:78, A:73, B:68, C:63 };
@@ -1789,6 +1751,7 @@ function makeMare(sts, rankHint){
   if(!jizokuAllowedGt(m.gtype)) m.jizoku = false; /* v3.1：晩成系には持続を付けない */
   m.rank = rank; m.price = rankPrice(rank);
   m.distFactor = distFactorByBand(m.distMin, m.distMax); /* 距離因子：生成牝馬は帯ルール */
+  m.coat = randomCoat(); m.pace = paceDraw(); ensureAffinities(m); ensureTraits(m);
   return m;
 }
 function makeTemplateMare(t){
@@ -1812,6 +1775,7 @@ function makeTemplateMare(t){
   if(!jizokuAllowedGt(m.gtype)) m.jizoku = false; /* v3.1：晩成系には持続を付けない */
   m.rank = t.rank; m.price = rankPrice(t.rank); m.template = true; m.group = t.group;
   m.distFactor = distFactorByBand(m.distMin, m.distMax); /* 距離因子：テンプレ牝馬は帯ルール */
+  if(!m.coat) m.coat = randomCoat(); m.pace = paceDraw(); ensureAffinities(m); ensureTraits(m);
   return m;
 }
 /* 繁殖牝馬セールの年次更新（v0.43／v8.1・オーナー指示）：毎年15頭、テンプレ（血統グループ別・一度出たら二度出ない）優先、尽きたらランダム生成。
@@ -1891,6 +1855,7 @@ function initStallionRoster(){
     if(st.fictional && st.dist){ const dd = clampStallionDist(st.surface, st.dist[0], st.dist[1]); st.dist[0] = dd[0]; st.dist[1] = dd[1]; } /* v6.1：既存の架空種牡馬の距離帯も番組内に寄せる */
     if(!st.bmsLine) st.bmsLine = deriveBmsLine(st);
     if(st.distFactor === undefined) st.distFactor = distFactorByBand(st.dist ? st.dist[0] : null, st.dist ? st.dist[1] : null); /* 距離因子：ロスターは帯ルールで初期割当 */
+    if(!st.coat) st.coat = randomCoat(); /* 毛色：産駒の毛色継承の材料 */
   }
 }
 
@@ -2062,6 +2027,7 @@ function makeFictionalStallion(){
     birthYear, retireAge: rollRetireAge(), retired: false, fictional: true, studStart: year, fresh: true,
     record: fictionalRecord(tier, surface, d0, d1),
     pace: inheritPace(paceOf(sire), paceOf(sire)), /* v3.8：仕上がりの個体差は父から傾向継承 */
+    coat: randomCoat(),
     jizoku: Math.random() < 0.05 && jizokuAllowedGt(gt) /* v3.1：晩成系には持続を付けない */
   };
   surfMarksFromLabel(st, st.surface === "芝ダート" ? "両刀" : st.surface, true); /* v3.9：架空種牡馬の馬場適性マーク */
@@ -2487,8 +2453,7 @@ function topic(text){ if(TOPIC_WIN_RE.test(text)) S.topics.push(text); }
 function notice(text){ if(!Array.isArray(S.notices)) S.notices = []; S.notices.push(text); }
 /* ===== v4.0 保存基盤（オーナー指示 2026-11-18）：主保存を IndexedDB に移し、保存上限の問題を解消する =====
    セーブの中身（SAVE_KEY・JSON形式）は従来どおり。IndexedDB が使えない環境では localStorage に
-   フォールバックする。旧セーブ（localStorage）は初回起動時に読み戻し確認つきで自動引っ越しし、
-   引っ越し前のコピーは保険として残す。保存の失敗は握り潰さず「今週の通知」で知らせる */
+   フォールバックする。保存の失敗は握り潰さず「今週の通知」で知らせる */
 const IDB_NAME = "nkc_whc_keiba_db";
 let idbDb = null;
 let idbActive = false;
@@ -2522,13 +2487,6 @@ function idbPut(key, str){ return new Promise(res => { if(!idbDb) return res(fal
   tx.onabort = () => res(false);
 }catch(e){ res(false); } }); }
 function idbDel(key){ if(!idbDb) return; try{ idbDb.transaction("kv", "readwrite").objectStore("kv").delete(key); }catch(e){} }
-/* 起動時の保存先の決定（純粋関数）：IndexedDB にあればそれを正とし、無ければ localStorage の
-   旧セーブを引っ越し対象に、どちらも無ければ新規 */
-function bootSavePick(idbStr, lsStr){
-  if(typeof idbStr === "string" && idbStr) return { src: "idb", str: idbStr };
-  if(typeof lsStr === "string" && lsStr) return { src: "ls", str: lsStr };
-  return { src: "new", str: null };
-}
 function noteSaveFailure(){
   if(saveFailNoted) return;
   saveFailNoted = true;
@@ -2566,206 +2524,37 @@ try{
   document.addEventListener("visibilitychange", () => { if(document.visibilityState === "hidden" && saveDirty) flushSave(); });
   if(typeof window !== "undefined" && window.addEventListener) window.addEventListener("beforeunload", () => { if(saveDirty) flushSave(); });
 }catch(e){}
-function load(){ /* 互換用：localStorage だけを見る従来読み込み（通常の起動は boot() が担う） */
-  try{ const t = localStorage.getItem(SAVE_KEY); if(t){ S = JSON.parse(t); migrateV029(); return true; } }catch(e){} return false;
+function load(){ /* localStorage からの読み込み（IndexedDB が使えない環境のフォールバック。通常の起動は boot() が担う） */
+  try{ const t = localStorage.getItem(SAVE_KEY); if(t){ S = JSON.parse(t); normalizeLoaded(); return true; } }catch(e){} return false;
 }
 function storageBackendLabel(){ return idbActive ? "IndexedDB（大容量）" : "localStorage（従来方式）"; }
 function saveSizeText(){ try{ const n = JSON.stringify(S).length; return "約" + (n / 1048576).toFixed(2) + "MB（" + n.toLocaleString() + "文字）"; }catch(e){ return "不明"; } }
-function applyLoadedStr(str){ S = JSON.parse(str); migrateV029(); }
+function applyLoadedStr(str){ S = JSON.parse(str); normalizeLoaded(); }
 async function boot(){
   try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist(); }catch(e){}
   if(idbSupported()){
     idbDb = await idbOpen();
     if(idbDb){
       const fromIdb = await idbGet(SAVE_KEY);
-      let lsStr = null; try{ lsStr = localStorage.getItem(SAVE_KEY); }catch(e){}
-      const pick = bootSavePick(fromIdb, lsStr);
       idbActive = true;
-      let migrated = false;
-      if(pick.src === "ls"){
-        /* 引っ越し：書き込んで読み戻し、一致した時だけ IndexedDB を正にする。
-           確認できなければ今回は従来保存のまま続け、次回また試す（データを失う経路を作らない） */
-        const okPut = await idbPut(SAVE_KEY, pick.str);
-        const back = okPut ? await idbGet(SAVE_KEY) : null;
-        if(back !== pick.str) idbActive = false;
-        else migrated = true;
-      }
-      if(pick.str){ try{ applyLoadedStr(pick.str); }catch(e){ initState(); } } else initState();
-      if(migrated) try{ notice("💾 セーブの保存先を新しい方式（IndexedDB）に引っ越しました。これまで通り遊べます"); }catch(e){}
+      if(fromIdb){ try{ applyLoadedStr(fromIdb); }catch(e){ initState(); } } else initState();
       ensureParams(); render(); return;
     }
   }
   if(!load()) initState();
   ensureParams(); render();
 }
-/* v0.29 移行：単一スロット登録（enteredRaceKey）→週別登録（entries）、成長型の内部細分化（gtype）付与、若馬売却の個体ノイズ付与 */
-function migrateV029(){ reduceClosedDetails(); /* 項目291：既存セーブの閉じた馬も読み込み時に削減する */
-  if(!S.raceRecords) S.raceRecords = {}; if(!S.recordLog) S.recordLog = []; /* v8.5 */
+/* 読み込み時の現行形式の正規化：索引とキャッシュの作り直し、スキップ中フラグの解除、
+   閉じた馬の削減、名馬列伝の再判定、頭数上限の丸めだけを行う。
+   旧バージョンのセーブ変換は行わない（v3.0より前のセーブは変換されずに読み込まれる） */
+function normalizeLoaded(){ reduceClosedDetails(); /* 項目291：閉じた馬のデータ削減 */
   denPass(); /* v8.5：名馬列伝 */
-  invalidateIdx(); /* v7.6：読み込み・移行のたびに索引を作り直す */
+  invalidateIdx(); /* v7.6：読み込みのたびに索引を作り直す */
   if(!S) return;
   S._skipAuto = false; /* v3.2：スキップ中フラグは読み込み時に必ず落とす（途中保存されても引き継がない） */
-  if(!S.lineState) S.lineState = {};
-  if(S.mattari && S.mattari.auto && S.mattari.auto.buy == null) S.mattari.auto.buy = true;
-  if(S.mattari && S.mattari.auto && S.mattari.auto.auction == null) S.mattari.auto.auction = true; /* v8.3：旧セーブのまったり設定に若馬セリ自動購入の既定（ON）を補う */ /* v3.4：旧セーブのまったり設定に自動購入の既定（ON）を補う */
-  if(S.mattari && S.mattari.auto && S.mattari.auto.facility == null) S.mattari.auto.facility = false; /* 項目276：旧セーブのまったり設定に施設の自動強化の既定（OFF）を補う */
-  if(S.mattari && S.mattari.auto && S.mattari.auto.limit == null) S.mattari.auto.limit = !!S.mattari.auto.buy; /* 項目307：頭数上限の自動拡張の既定は、従来従属していた自動購入トグルの現在値を引き継ぐ（読み込みで挙動を変えない） */
   delete S._majorCache; /* 項目313：系統の解決キャッシュは読み込みごとに作り直す（保存値の _ml が正） */
-  /* 項目318：既存セーブの分家の大系統の再解決と消滅年の推定（旧・項目313/315の移行措置）は
-     オーナー方針「旧セーブは気にしない・そのためにコードを増やさない」で削除した */
-  if(S.horses) for(const h of S.horses){ /* v3.4：繁殖入りの起点が無い旧セーブの牝馬は、初仔の前年（無ければ今年）で補う */
-    if(h.status==="broodmare" && h.breedingSince == null){ const fy = mareFirstFoalYear(h); h.breedingSince = fy != null ? fy - 1 : S.year; }
-  }
-  if(S.horses) for(const h of S.horses){
-    if(!h.entries) h.entries = {};
-    if(h.enteredRaceKey){
-      const a = h.enteredAbs != null ? h.enteredAbs : absWeek();
-      const key = h.enteredAbs != null ? h.enteredRaceKey : a + "@" + h.enteredRaceKey;
-      if(a >= absWeek() && !h.entries[a]) h.entries[a] = { key, style: h.enteredStyle || null };
-      delete h.enteredRaceKey; delete h.enteredAbs; delete h.enteredStyle;
-    }
-    if(!h.gtype) h.gtype = h.growth || "普通";
-    if(h.saleNoise == null) h.saleNoise = rnd(0.85, 1.15);
-  }
-  if(S.stallions) for(const st of S.stallions){ if(!st.gtype) st.gtype = st.growth || "普通"; }
-  /* v0.33 移行：年表から通常のレース結果・成長メモ・スキップ記録を取り除き（ビッグイベントのみにする）、
-     マイルストーン状態を既存の戦績から復元する（達成済みの初制覇などが遡って発火しないように） */
-  if(S.chronicle && !S.statsBirths){ S.statsBirths = {}; for(const c of S.chronicle) if(c.text.indexOf("【誕生】")===0) S.statsBirths[c.y] = (S.statsBirths[c.y]||0)+1; }
-  /* v7.0.5 修正：この絞り込みは v0.33 の一回きりの移行だったのに、読み込みのたびに実行され、
-     v0.49 以降に追加された年表エントリをリロード時に
-     黙って消していた（オーナー 指摘：スキップ後に見えた系統成立がリロードで消える）。
-     保持リストを現行の書き手に合わせて広げ、移行はセーブにつき一度だけにする */
-  if(S.chronicle && !S.chronFilterV1) S.chronicle = S.chronicle.filter(c=>{
-    if(/^【(初制覇|二冠|三冠|殿堂入り)】/.test(c.text)) return true; /* v3.1.1：種牡馬引退エントリは保持対象から外し、旧セーブの残存分もここで除去される */
-    if(c.text.indexOf("【牧場レコード】")===0){ const nm = c.text.slice(8).split(" が")[0]; const hh = (S.horses||[]).find(x=>x.name===nm); return !!hh && (hh.earnings||0) >= 1000000; }
-    return false;
-  }); /* v0.48-0.49：年表は牧場初の記録＋牧場レコード（10億円以上の馬）のみ（オーナー決定） */
-  S.chronFilterV1 = true;
-  for(const h of S.horses) if(h.status==="stallion" && h.studYear==null) h.studYear = S.year;
-  if(S.salePool) S.salePool = S.salePool.filter(m=>!m.special); S.specialMaresAdded = true; /* v0.42：未承認だった特別牝馬を取り下げ */
-  /* 種牡馬ロスターの同期（v0.45）：セーブ作成時点のロスターが固定される問題への対処。
-     現在のデータにある種牡馬が欠けていれば追加し、既存の頭には血統データ（父・系統・母系）だけを補完する。
-     遺伝値のキャッシュ（genSpd等）と自家製種牡馬には触らない */
-  if(S.stallions){
-    for(const dst of DATA.stallions){
-      const cur = S.stallions.find(s=>s.name===dst.name);
-      if(!cur){ S.stallions.push(JSON.parse(JSON.stringify(dst))); continue; }
-      for(const k of ["sire","line","dam","bms","grandam","gbms","bmsLine","mutation","region","surface","dist","growth","fee_tier"]) if(dst[k]!==undefined) cur[k] = dst[k];
-    }
-  }
-  if(S.saleYear==null) S.saleYear = S.year>2026 ? S.year-1 : 2026;
-  /* v2.0 移行：自動出走の既定ローテ（旧セーブには無いので標準の中8週で補う）。馬ごとの自動出走は既定OFF */
-  if(S.autoRotDefault == null) S.autoRotDefault = 8;
-  for(const h of S.horses){ if(h.autoEntry == null) h.autoEntry = false; }
-  /* v2.1 移行：自動出走の方針（積極／慎重）。全体の既定は積極、馬ごとは null＝既定に従う */
-  if(S.autoPolicyDefault !== "慎重") S.autoPolicyDefault = "積極";
-  for(const h of S.horses){ if(h.autoPolicy !== "慎重" && h.autoPolicy !== "積極") h.autoPolicy = null; }
-  /* v2.2 移行：ローテーション（出走指定）。旧セーブには無いので空リストで補う */
-  for(const h of S.horses){ if(!Array.isArray(h.rotation)) h.rotation = []; if(!Array.isArray(h.rotAuto)) h.rotAuto = []; if(!h.rotMemo || typeof h.rotMemo !== "object") h.rotMemo = {}; if(!Array.isArray(h.rotationOnce)) h.rotationOnce = []; if(!Array.isArray(h.rotAutoOnce)) h.rotAutoOnce = []; if(!h.rotOnceAbs || typeof h.rotOnceAbs !== "object") h.rotOnceAbs = {}; if(!Array.isArray(h.rotCand)) h.rotCand = []; h.rotAuto = []; h.rotAutoOnce = []; if(h.rotOnceAbs) for(const k of Object.keys(h.rotOnceAbs)) if(!(h.rotationOnce || []).includes(k)) delete h.rotOnceAbs[k]; } /* 項目262：自動指定は廃止して優先候補へ移行（旧セーブの自動指定は消去、プレイヤー指定は保持） */
-  /* v2.4 移行：自動出走の一括設定パネルの開閉状態。既定は閉じた状態（false） */
-  if(typeof S.autoBulkOpen !== "boolean") S.autoBulkOpen = false;
-  /* v2.4 移行：引退馬リスト・殿堂リストの開閉状態。既定は閉じた状態（false） */
-  if(typeof S.retiredOpen !== "boolean") S.retiredOpen = false;
-  if(typeof S.hofOpen !== "boolean") S.hofOpen = false;
-  if(typeof S.facilitiesOpen !== "boolean") S.facilitiesOpen = false; /* v6.8.1 */
-  if(typeof S.branchOpen !== "boolean") S.branchOpen = false; /* v7.0 */
-  if(!S.branches) S.branches = {}; /* v7.0：子系統 */
-  if(!S.jockeys) S.jockeys = seedJockeys(); /* v7.0：騎手 */
-  if(S.jockeySeq == null) S.jockeySeq = (S.jockeys || []).length;
-  if(typeof S.jockeyOpen !== "boolean") S.jockeyOpen = false;
-  if(Array.isArray(S.jockeys)) for(const j of S.jockeys){ if(j.xp == null) j.xp = JOCKEY_XP_LINE[j.level || 1] || 0; if(!j.growth){ const g = rollJockeyGrowth(j.level || 1); j.growth = g.growth; j.ceil = g.ceil; } } /* v7.0.4：旧セーブの騎手にXPと成長傾向を補う */
-  if(!S.branchRecord) S.branchRecord = {};
-  if(S.branchSeq == null) S.branchSeq = 0;
-  /* v2.4 移行：今週のトピックの開閉状態。既定は閉じた状態（false） */
-  if(typeof S.topicsOpen !== "boolean") S.topicsOpen = false;
-  /* v3.7 移行：通知枠（旧セーブには無いので補う） */
-  if(!Array.isArray(S.notices)) S.notices = [];
-  if(typeof S.noticesOpen !== "boolean") S.noticesOpen = false;
-  /* v3.9 移行：馬場適性マーク（旧セーブには無いので、旧ラベルから決定的に導出する。
-     両刀→○○、専門→表○・裏✕。ラベルが残るので見え方は従来どおりに保たれる） */
-  if(S.horses) for(const h of S.horses){ if(typeof h.surfT !== "string") surfMarksFromLabel(h, h.surface, false); }
-  if(S.stallions) for(const st of S.stallions){ if(typeof st.surfT !== "string") surfMarksFromLabel(st, st.surface, false); }
-  /* v3.8 移行：仕上がりの個体差 pace（旧セーブには無いので、外部由来と同じ抽選で補う） */
-  if(S.horses) for(const h of S.horses){ if(typeof h.pace !== "number") h.pace = paceDraw(); }
-  if(S.stallions) for(const st of S.stallions){ if(typeof st.pace !== "number") st.pace = paceDraw(); }
-  /* v3.7.1 移行：登録キーを馬場・距離込みの新形式に書き換える（同週二重出走の修正）。
-     旧キーは名前・競馬場・グレードまでしか無く、同名・同場・同グレードの別レース
-     （馬場・距離違い）と衝突した。登録スナップショットの name/course/dist から
-     その週のレースを引き直して新キーを付け直す。一致するレースが無い登録は旧キーの
-     まま（どのレースにも当たらず自然に失効する） */
-  if(S.horses) for(const h of S.horses){
-    if(!h.entries) continue;
-    for(const a of Object.keys(h.entries)){
-      const e = h.entries[a];
-      if(!e || !e.key || e.key.split("|").length >= 5) continue; /* 新形式はそのまま */
-      const t3 = fromAbs(+a);
-      const cand = racesThisWeek(t3[0], t3[1], t3[2]).filter(r => r.name === e.name && (r.racecourse||"") === (e.course||""));
-      const hit = cand.find(r => (r.distance_m||null) === (e.dist||null)) || (cand.length === 1 ? cand[0] : null);
-      if(hit) e.key = raceKeyOf(+a, hit);
-    }
-  }
-  /* v2.3 移行：適性±200許容。全体の既定は許容する（true）、馬ごとは null＝既定に従う */
-  if(typeof S.autoRangePlusDefault !== "boolean") S.autoRangePlusDefault = true;
-  /* v3.5 移行：自動出走の海外遠征方針（積極的／普通／消極的）。既定は消極的＝自動では行かない
-     （遠征費がかかるため、従来どおり手動が原則）。旧 autoOverseas（真偽）の true は「普通」へ読み替える */
-  if(!["消極的", "普通", "積極的", "無制限"].includes(S.autoOverseasPolicy)) S.autoOverseasPolicy = (S.autoOverseas === true) ? "普通" : "消極的"; /* 項目260：4段目「無制限」を追加 */
-  if(![0, 3, 4, 5, 6].includes(S.ovFreezeLine)) S.ovFreezeLine = 4; /* 項目272：遠征凍結ライン（点） */
-  if(!["easy", "normal", "hard"].includes(S.raceDifficulty)) S.raceDifficulty = "normal"; /* 項目297：レース難度 */
-  if(!Array.isArray(S.ovTargets)) S.ovTargets = []; /* 項目298：遠征目標（路線idの配列） */
-  else if(typeof OV_TARGET_ROUTES !== "undefined") S.ovTargets = S.ovTargets.filter(id => OV_TARGET_ROUTES.some(r => r.id === id));
-  for(const h of S.horses){ if(!["消極的", "普通", "積極的", "無制限"].includes(h.expPolicy)) h.expPolicy = null; } /* 項目260：馬別遠征方針（null＝おまかせ） */
-  for(const h of S.horses){ if(!["欧州", "アメリカ"].includes(h.dedicated)) h.dedicated = null; } /* 項目299：専任地域（null＝なし） */
-  delete S.autoOverseas;
-  for(const h of S.horses){ if(typeof h.autoRangePlus !== "boolean") h.autoRangePlus = null; }
-  if(!S.usedTemplates) S.usedTemplates = [];
-  initStallionRoster(); /* v3.0 移行：世代交代用の項目（birthYear 等）が無いエントリに補う */
-  ensureMile();
-  if(S.kanmuri == null) S.kanmuri = "";
-  if(S.farmName == null) S.farmName = ""; /* テスト版：自牧場の名前（表示用） */
-  if(S.kanmuriPos == null) S.kanmuriPos = "front"; /* 冠名の位置（既定は従来通り前） */
-  /* v0.35で仮名フラグが付かなかった産駒の救済（v0.36）：名前が「母名のYY」のままの若馬に命名可能フラグを付け直す */
-  for(const h of S.horses){
-    if(h.unnamed == null && h.dam && h.name === provisionalName(h.dam, h.birthYear)
-      && (h.status==="foal" || h.status==="yearling" || (h.status==="racehorse" && !(h.results||[]).length))) h.unnamed = true;
-  }
-  /* v1.01 移行：売却記録リストの初期化（旧セーブには無いので空から始まる） */
-  if(!S.soldHorses) S.soldHorses = [];
-  /* v1.01 移行：購入牝馬の出自タグを推定して付ける。セール生成の牝馬はランク（h.rank）を
-     持つのが目印で、自家生産馬は母が牧場内にいるので除外できる。開始時の選択馬も候補生成
-     （makeMare）なのでランクを持ち、購入馬として扱う（オーナー決定） */
-  for(const h of S.horses){
-    if(h.origin == null && h.rank && h.sex==="牝" && !S.horses.some(x=>x.name===h.dam)) h.origin = "購入";
-  }
-  /* v1.01 移行：既に繁殖引退していた牝馬は新ステータス（retired）へ移し、頭数枠と
-     繋養費から外す。受胎中の馬は出産処理が繁殖牝馬ステータス前提なので、出産後に回す */
-  for(const h of S.horses){
-    if(h.status==="broodmare" && h.breedRetired && !h.pregnant) retireFromBreeding(h);
-  }
-  /* v3.1 移行：まったりモードの状態（旧セーブには無いので既定で補う。トグルは個別に保持する）、
-     引退方針の牧場既定・馬ごと上書き、年末確認キュー、空胎カウンタ */
-  if(!S.mattari || typeof S.mattari !== "object") S.mattari = mattariDefault();
-  else {
-    const d = mattariDefault();
-    if(typeof S.mattari.on !== "boolean") S.mattari.on = false;
-    if(!(S.mattari.speed > 0)) S.mattari.speed = d.speed;
-    if(typeof S.mattari.paused !== "boolean") S.mattari.paused = false;
-    if(!S.mattari.auto || typeof S.mattari.auto !== "object") S.mattari.auto = d.auto;
-    else for(const k of Object.keys(d.auto)) if(typeof S.mattari.auto[k] !== "boolean") S.mattari.auto[k] = d.auto[k];
-  }
-  if(S.retirePolicyDefault !== "comment") S.retirePolicyDefault = "logic";
-  if(!Array.isArray(S.retireQueue)) S.retireQueue = [];
-  /* v3.1追加 移行：プレイヤー設定可能な頭数上限（繁殖牝馬／デビュー馬）。旧セーブには無いので
-     既定20で補う。不正値（負数・非整数・非数）は既定に戻す。0は正当な設定として保持する */
-  if(!(Number.isInteger(S.mareLimit) && S.mareLimit >= 0)) S.mareLimit = 20;
-  if(!(Number.isInteger(S.debutLimit) && S.debutLimit >= 0)) S.debutLimit = 20;
-  if(S.mareLimit > 20) S.mareLimit = 20; /* v8.3：上限の最大は20（オーナー決定）。旧セーブで20超に設定していた場合も20に丸める */
+  if(S.mareLimit > 20) S.mareLimit = 20; /* v8.3：上限の最大は20（オーナー決定） */
   if(S.debutLimit > 20) S.debutLimit = 20;
-  if(!Array.isArray(S.auctionPool)) S.auctionPool = []; /* v8.3：5月の若馬セリ */
-  if(!Number.isInteger(S.auctionYear)) S.auctionYear = 0;
-  for(const h of S.horses){
-    if(h.retirePolicy !== "logic" && h.retirePolicy !== "comment") h.retirePolicy = null;
-    if(h.barrenStreak == null) h.barrenStreak = 0;
-  }
 }
 /* ================= マイルストーン（v0.33・オーナー方針） =================
    年表にはビッグイベントだけを残す。通常のレース結果・成長メモ・スキップ記録は年表に書かない。
@@ -2828,16 +2617,10 @@ function toggleHofManual(h){
   else { h.hofManual = true; notice("🏆 " + h.name + " を任意で殿堂入りさせました"); }
   save();
 }
-/* v4.1：現役終了年。引退処理で h.careerEndYear が刻まれる。無い旧セーブの馬は、最後の出走年・
-   牝馬は最後の産駒の出生年・種牡馬は種牡馬引退年から推定する */
+/* v4.1：現役終了年。引退処理で h.careerEndYear が刻まれる。刻まれていない馬は出生年+8を起点にする */
 function careerEndYear(h){
   if(h.careerEndYear) return h.careerEndYear;
-  let y = null;
-  const upd = v => { if(v != null && (y == null || v > y)) y = v; };
-  if(h.results) for(const r of h.results){ const m = /^(\d+)年/.exec(r.when || ""); if(m) upd(parseInt(m[1], 10)); }
-  if(h.sex === "牝") for(const f of S.horses){ if(f.damId === h.id) upd(f.birthYear); }
-  if(h.studRetired){ const st = S.stallions.find(s => s.name === h.name); if(st && st.retiredYear) upd(st.retiredYear); }
-  return y != null ? y : (h.birthYear || S.year) + 8;
+  return (h.birthYear || S.year) + 8;
 }
 /* v4.1（オーナー決定 2026-11-18）：引退から50年が経った馬は詳細を閉じる。殿堂馬は無期限。
    項目291（オーナー決定 2026-11-29）：閉じた馬のデータは名前・生涯賞金だけに削減される
@@ -3617,9 +3400,6 @@ function predictMark(t){
 }
 function ensureAffinities(h, centre){
   if(!h.aff) h.aff = genAffinities(h);
-  if(h.aff.euAff == null) h.aff.euAff = rollMark(0.20, 0.15); /* v5.5：旧セーブの馬にも欧州適性を割り当てる */
-  if(h.aff.ovAff == null) h.aff.ovAff = rollMark(0.20, 0.15); /* 項目267：旧セーブの馬にも海外適性を割り当てる */
-  if(h.aff.recAff == null) h.aff.recAff = rollMark(0.20, 0.15); /* 項目270：旧セーブの馬にも体質を割り当てる（予想は付けない） */
   if(ageOf(h) >= 2 && !h.aff.pred){
     const a = h.aff;
     const pred = { root: predictMark(a.rootAff), nonRoot: predictMark(a.nonRoot), yuso: predictMark(a.yuso ? "○" : "-"), go: predictMark(a.goAff || "-"), jump: predictMark(a.jumpAff || "-"), eu: predictMark(a.euAff || "-"), ov: predictMark(a.ovAff || "-"), dist:{}, course:{} };
@@ -3627,9 +3407,6 @@ function ensureAffinities(h, centre){
     for(const c of COURSES10) pred.course[c] = predictMark(a.courseAff[c] || "-");
     a.pred = pred;
   }
-  if(h.aff.pred && h.aff.pred.eu == null) h.aff.pred.eu = predictMark(h.aff.euAff || "-"); /* v5.5：予測の後付け */
-  if(h.aff.pred && h.aff.pred.ov == null) h.aff.pred.ov = predictMark(h.aff.ovAff || "-"); /* 項目267：予測の後付け */
-  if(h.aff.known && h.aff.known.ov == null) h.aff.known.ov = false; /* 項目267：確定フラグの後付け */
   return h.aff;
 }
 function affinityFactor(h, race){
@@ -4614,7 +4391,6 @@ function rivalG1Record(rh, race, finish, fig){
   (rh.g1Log = rh.g1Log || []).push({ abs: absWeek(), race: race.name, grade: race.grade, finish, fig: fig != null ? Math.round(fig) : null });
 }
 function rivalRaceCredit(rh, race, fig, won, finish){
-  if(!rh.sire){ rh.sire = rivalSireName(); if(!rh.dam) rh.dam = rivalDamName(); } /* 旧セーブの他牧場馬にも血統を後付けする */
   if(race.sector === "overseas" && finish != null) rh.ovPts = Math.max(0, (rh.ovPts || 0) + ovFinishPoints(finish)); /* 遠征凍結ポイント（項目373：自牧場と同じ増減を他牧場にも積む） */
   const lv = raceLevelOf(race.grade);
   rh.lastLv = lv; rh.lastWon = !!won; /* 出走レベル判定用（自牧場のフォームと同じ材料） */
@@ -5257,9 +5033,6 @@ function rivalEntryPlan(wk, planAbs){
     if((rh.fatigue || 0) >= 70 || (rh.condition != null && rh.condition < 50)) continue;
     if(autoStartsInYear(rh, ty) >= 7) continue; /* 年間上限（自牧場の AUTO_CAP と同じ7。登録先の年で数える） */
     if(rh._subUntil != null && planAbs > rh._subUntil) rh._subUntil = null; /* 代替探索の期限切れ（通常の計画に戻る） */
-    if(!rh.aff) ensureAffinities(rh); /* 項目373：適性が無い旧データの馬にも行き渡らせる */
-    if(!rh.results) rh.results = []; /* 項目374：旧データの馬にも戦績の器を用意する（中身はこれからの出走で積む） */
-    if(rh.expPolicy == null) rh.expPolicy = "普通"; /* 項目374：旧データの馬の遠征の段も「普通」で揃える */
     if(rh.jumpAuto){ rivalJumpPlan(rh, wk, planAbs); continue; } /* 障害専任馬は平地を計画しない（自牧場の jumpAuto と同じ） */
     const age = ty - rh.birthYear;
     const cond = rh.condition != null ? rh.condition : 80;
@@ -5425,9 +5198,6 @@ function rivalExpeditionPass(){
     if((rh.fatigue || 0) >= 70 || (rh.condition != null && rh.condition < 50)) continue; /* 予約時の状態ゲート（自牧場の自動出走と同じ値） */
     if(overseasFormBlocked(rh)) continue; /* 凍結ポイント（項目272/273 と同じ。解除経路なし） */
     if(rh.lastOvAbs != null && now - rh.lastOvAbs < 10) continue;
-    if(!rh.aff) ensureAffinities(rh); /* 項目373：適性が無い旧データの馬にも行き渡らせる */
-    if(!rh.results) rh.results = []; /* 項目374：旧データの馬にも戦績の器を用意する */
-    if(rh.expPolicy == null) rh.expPolicy = "普通"; /* 項目374：旧データの馬の遠征の段も「普通」で揃える */
     if(rh.jumpAuto) continue; /* 障害専任馬は海外遠征の対象にしない */
     if(classicPlanFor(rh, now + 1)) continue; /* クラシック目標の馬は目標レースが残る間は海外遠征しない */
     const age = S.year - rh.birthYear;
@@ -7845,6 +7615,7 @@ function makeGift(kind){
   h.temp = sireRec ? clamp(Math.round(stallionGen(sireRec).temp + triSpread(12)), 25, 98) : irnd(45, 70); /* ロスター外の父は中庸な気性 */
   h.quirk = rollQuirk(h.temp);
   ensureAffinities(h); /* 相性（v0.59）：生成時に初期化しておく。従来は再読込時の ensureParams で初めて付き、受け取り直後の馬ページで相性欄が出なかった */
+  h.pace = paceDraw(); ensureTraits(h);
   h.distFactor = distFactorByBand(h.distMin, h.distMax); /* 距離因子：贈呈馬は帯ルール */
   h.giftKind = is2 ? "2yo" : is0 ? "0yo" : "1yo";
   return h;
@@ -7879,6 +7650,11 @@ function buildDebugHorse(o){
     surface: o.surface || "芝", distMin, distMax,
     growth: G_DISP[gt], gtype: gt, /* 表示成長型は通常産駒と同じく G_DISP で内部7種から導出 */
     ability: Math.round((spd+sta+gut)/3), coat: !o.coat || o.coat === "random" ? randomCoat() : o.coat });
+  /* 母名が既存牝馬と一致すれば damId を刻んで牝系に繋ぐ（出生時の解決。旧セーブ救済の名前照合は廃止） */
+  { const plausible = x => x.sex === "牝" && x.name === h.dam && (h.birthYear - x.birthYear) >= 4 && (h.birthYear - x.birthYear) <= 17;
+    const dm = (S.horses || []).filter(plausible).sort((a, b) => b.birthYear - a.birthYear)[0]
+      || (S.soldHorses || []).filter(plausible).sort((a, b) => b.birthYear - a.birthYear)[0];
+    if(dm) h.damId = dm.id; }
   h.spd = spd; h.sta = sta; h.gut = gut;
   h.pow = clampP(o.pow != null ? o.pow : 75); syncAbility(h); /* v8.0 */
   h.temp = o.temp != null ? o.temp : 55;
@@ -8566,6 +8342,7 @@ function makeAuctionYoung(){
   h.price = Math.round(youngPrice(h) * 1.1 / 10) * 10;
   h.origin = "セリ";
   h.distFactor = distFactorByBand(h.distMin, h.distMax); /* 距離因子：生成若馬は帯ルール */
+  h.coat = randomCoat(); h.pace = paceDraw(); ensureAffinities(h); ensureTraits(h);
   return h;
 }
 /* 他牧場産の出品（オーナー賛成 2026-12-03）：他牧場の2歳馬を、実在のライバル個体から
@@ -8595,6 +8372,7 @@ function makeAuctionRival(rh){
   h.rivalId = rh.id;
   h.fromFarm = (S.rivalFarms && S.rivalFarms[rh.farm] || {}).name || "";
   if(rh.figs && rh.figs.length){ h.figs = rh.figs.slice(); if(rh.bestFig != null) h.bestFig = rh.bestFig; }
+  h.coat = randomCoat(); h.pace = paceDraw(); ensureAffinities(h); ensureTraits(h);
   return h;
 }
 function refreshAuction(){
@@ -9512,7 +9290,7 @@ for(const st of DATA.stallions){ if(st.dam){ if(!PEDIGREE_DAMS[st.dam]) PEDIGREE
    牧場が千年規模になると「全頭走査×頭数」の二乗コストが支配的になる（実測：血統タブ
    約9秒・年表約3.6秒）。親子関係・血統は生まれた後に変わらないので、頭数構成を鍵に
    索引を一度だけ作って使い回す。戦績は results.push の一箇所でだけ増えるため、その
-   版数（_resVer）も集計キャッシュの鍵に含める。読み込み時は migrateV029 で無効化する */
+   版数（_resVer）も集計キャッシュの鍵に含める。読み込み時は normalizeLoaded で無効化する */
 let _idx = null, _idxKey = "", _resVer = 0, _linesCache = null, _kidsCache = null;
 function _resultsCount(){ let n = 0; for(const h of S.horses) n += h.results ? h.results.length : 0; return n; }
 function _structKey(){ return S.horses.length + "/" + S.stallions.length + "/" + (S.soldHorses || []).length + "/" + (S.salePool || []).length + "/" + (S.candidates || []).length; }
@@ -10319,28 +10097,17 @@ function produceSection(h){
 let lineCollapsed = new Set();
 let branchCollapsed = new Set();
 let branchSectionCollapsed = false; /* 牡馬系統セクション全体の折りたたみ（セッション内のみ） */ /* v7.7.2：牡馬系統の折りたたみ状態（牝系と同じくセッション内のみ） */
-/* 母馬の解決（v3.4）：出生時に刻まれた damId があればそれが正。無い旧セーブの馬は
-   名前＋生年で解決する（その名前の牝馬のうち、その仔の出生時に4〜17歳だった馬を優先し、
-   複数いれば若い方）。始祖より前に生まれた馬が系統に紛れる同名衝突を防ぐ */
+/* 母馬の解決（v3.4）：出生時に刻まれた damId で解決する */
 /* 売却済みの牝馬（スナップショット）。牝系は「今いるか」ではなく血の繋がりで辿るため、
    売却された母も連結点（ゴースト）として解決する。これをしないと、母が売却されるたびに
    その子孫が新しい「始祖」に化けて系統が粉々に割れ、直仔・子孫の累積が永遠に貯まらない */
 function soldMares(){ return (S.soldHorses || []).filter(r=>r.sex==="牝"); }
 function nodeKey(n){ return n.id || ("ghost:" + n.name + "|" + n.birthYear); }
 function damHorseOf(h){
+  if(!h.damId) return null;
   const ix = horseIdx();
-  if(h.damId){
-    const d = ix.byId.get(h.damId); if(d) return d;
-    const g = ix.soldById.get(h.damId); if(g) return g;
-  }
-  if(!h.dam) return null;
-  /* 名前で解決するのは、その仔の出生時に4〜17歳だった牝馬だけ（オーナー指示 2026-11-25：
-     年齢の合わない同名馬は母ではない。旧セーブの救済はこの範囲で維持する） */
-  const plausible = d => { const a = h.birthYear - d.birthYear; return a >= 4 && a <= 17; };
-  const cands = (ix.maresByName.get(h.dam) || []).filter(plausible);
-  if(cands.length) return cands.slice().sort((a, b) => b.birthYear - a.birthYear)[0];
-  const gcands = (ix.soldMaresByName.get(h.dam) || []).filter(plausible);
-  if(gcands.length) return gcands.slice().sort((a, b) => b.birthYear - a.birthYear)[0];
+  const d = ix.byId.get(h.damId); if(d) return d;
+  const g = ix.soldById.get(h.damId); if(g) return g;
   return null;
 }
 /* 母系を遡って届く一番上の「実在の牝馬」。売却済みの母は飛ばして辿る（系統の根元の判定用） */
@@ -10628,7 +10395,7 @@ function retireColtCore(h, toStud){
     const sireGrade78 = (()=>{ const sr = S.stallions.find(x=>x.name===h.sire); return sr ? inheritOf(sr) : inheritOf({ name: h.sire || "" }); })(); /* v7.8：継承性の抽選は父の段階が中心 */
     const hbOwnBr = branchByFounder(h.name); /* 項目314：本人がファウンダーなら自分の分家、でなければ父から受け継いだ所属 */
     const hbDist = (()=>{ let d0 = h.distMin, d1 = bornDistMaxOf(h); if(d1 - d0 > 2000){ const cW = (d0 + d1) / 2; d0 = Math.max(1000, Math.round((cW - 1000) / 50) * 50); d1 = d0 + 2000; if(d1 > 3600){ d1 = 3600; d0 = 1600; } if(d0 > 2200) d0 = 2200; } return [d0, d1]; })(); /* 2026-12-16 オーナー決定：自家製種牡馬の帯幅は2000m以下（中心を保つ） */
-    S.stallions.push({name:h.name, sire:h.sire, dam:h.dam, bms:hbBms, grandam:hbGrandam, gbms:hbGbms, pace: paceOf(h), _ml: majorLineOfHorse(h), _br: hbOwnBr ? hbOwnBr.id : branchIdOfHorse(h), /* v3.8：種牡馬入り時に仕上がりの個体差も引き継ぐ／項目313・314：系統と分家の所属は馬から引き継ぐ */
+    S.stallions.push({name:h.name, sire:h.sire, dam:h.dam, bms:hbBms, grandam:hbGrandam, gbms:hbGbms, pace: paceOf(h), coat: h.coat || randomCoat(), _ml: majorLineOfHorse(h), _br: hbOwnBr ? hbOwnBr.id : branchIdOfHorse(h), /* v3.8：種牡馬入り時に仕上がりの個体差も引き継ぐ／項目313・314：系統と分家の所属は馬から引き継ぐ */
       bmsLine: hbBms ? sireChainOf(hbBms).slice(0,3) : [],
       region:"domestic", surface:h.surface, surfT: bornSurfMarkOf(h, "芝"), surfD: bornSurfMarkOf(h, "ダート"), dist:hbDist, growth:h.growth, gtype:gtypeOf(h), inherit: rollInherit(sireGrade78), distFactor: h.distFactor !== undefined ? h.distFactor : distFactorByBand(hbDist[0], hbDist[1]), fee_tier: homebredFeeTier(h), fresh:true, jizoku: !!h.jizoku, /* v3.9：馬場適性マークも引き継ぐ／v7.2：調教で広げた適性は引き継がないため生まれつきの値で作る */
       birthYear:h.birthYear, retireAge:(S.year - h.birthYear) + 19, retired:false, fictional:false, studStart:S.year, pow: powGrade(h.pow != null ? h.pow : 70)}); /* v8.0：パワーのグレードも引き継ぐ */
@@ -11396,7 +11163,7 @@ $("#importFile").onchange = (ev) => {
       if(data.calVer !== 2){ alert("このセーブはカレンダー再編（v1.00）より前の形式のため読み込めません。週の割り当てが変わっているので、そのまま読み込むと予定が壊れてしまいます"); return; }
       if(data.ver !== 3){ alert("このセーブは世代交代（v3.0）より前の形式のため読み込めません。種牡馬ロスターがセーブごとに移り変わる仕組みになったので、そのまま読み込むと血統や繁殖の記録が壊れてしまいます"); return; }
       if(!confirm("このセーブを読み込みますか？（今のデータは置き換わります）")) return;
-      S = data; migrateV029(); ensureParams(); save(); render();
+      S = data; normalizeLoaded(); ensureParams(); save(); render();
       topic("📥 セーブを読み込みました");
     } catch(e){ alert("読み込めませんでした（セーブファイルの形式が違うようです）"); }
   };
