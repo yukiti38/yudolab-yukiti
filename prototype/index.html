@@ -2555,6 +2555,13 @@ function normalizeLoaded(){ reduceClosedDetails(); /* 項目291：閉じた馬�
   delete S._majorCache; /* 項目313：系統の解決キャッシュは読み込みごとに作り直す（保存値の _ml が正） */
   if(S.mareLimit > 20) S.mareLimit = 20; /* v8.3：上限の最大は20（オーナー決定） */
   if(S.debutLimit > 20) S.debutLimit = 20;
+  { /* 歴代Top5は保持レートの最高で記録する。残っている馬は保持最高で置き換え、消えた馬の旧記録は小数以下を落として残す */
+    const byName = new Map();
+    for(const o of [...(S.horses || []), ...(S.rivalHorses || [])]){ const pk = o.peakRating != null ? o.peakRating : o.rating; if(pk != null) byName.set(o.name, { v: pk, owner: o.farm != null ? ((S.rivalFarms[o.farm] || {}).name || "") : myFarmName() }); }
+    const merged = [];
+    for(const t of (S.figTop5 || [])){ const m = byName.get(t.name); merged.push(m ? { name: t.name, fig: m.v, y: t.y, owner: m.owner } : { name: t.name, fig: Math.floor(t.fig), y: t.y, owner: t.owner }); if(m) byName.delete(t.name); }
+    for(const [name, m] of byName) merged.push({ name, fig: m.v, y: S.year, owner: m.owner });
+    merged.sort((a, b) => b.fig - a.fig); S.figTop5 = merged.slice(0, 5); }
 }
 /* ================= マイルストーン（v0.33・オーナー方針） =================
    年表にはビッグイベントだけを残す。通常のレース結果・成長メモ・スキップ記録は年表に書かない。
@@ -3475,22 +3482,29 @@ function rollInheritSlot(slot, plusVal, minusVal, sireT, damT){
 function rollPlainSlot(plusVal, minusVal){ const r = rollTraitSide(0.10, 0.10); return r === "plus" ? plusVal : r === "minus" ? minusVal : null; }
 function genTraits(h, sireT, damT, xBoost){
   const t = { fresh:null, tsume:false, big:false, spread:null, pasture:null, gate:null, fragile:false, recovery:null, cond:null,
-    seasonGood:0, seasonBad:1, hand:"L", pred:null, known:{ fresh:false, tsume:false, big:false, spread:false } };
+    seasonGood:null, seasonBad:null, hand:null, pred:null, known:{ fresh:false, tsume:false, big:false, spread:false } };
   /* 継承する（体質・回復系） */
   t.pasture = rollInheritSlot("pasture", "refresh", "lax", sireT, damT);
   t.recovery = rollInheritSlot("recovery", "fast", "slow", sireT, damT);
   t.cond = rollInheritSlot("cond", "up", "down", sireT, damT);
   { let pF = 0.10; for(const pt of [sireT, damT]) if(pt && pt.fragile) pF += 0.12; t.fragile = Math.random() < Math.min(pF, 0.55); }
-  { const wg = [0,1,2,3].map(s => 1 + (sireT && sireT.seasonGood === s ? 0.5 : 0) + (damT && damT.seasonGood === s ? 0.5 : 0));
-    let sum = wg.reduce((a,b)=>a+b,0), r = Math.random() * sum; t.seasonGood = 0;
-    for(let s = 0; s < 4; s++){ r -= wg[s]; if(r < 0){ t.seasonGood = s; break; } }
-    const rest = [0,1,2,3].filter(s => s !== t.seasonGood);
-    const wb = rest.map(s => 1 + (sireT && sireT.seasonBad === s ? 0.5 : 0) + (damT && damT.seasonBad === s ? 0.5 : 0));
-    sum = wb.reduce((a,b)=>a+b,0); r = Math.random() * sum; t.seasonBad = rest[rest.length - 1];
-    for(let i = 0; i < rest.length; i++){ r -= wb[i]; if(r < 0){ t.seasonBad = rest[i]; break; } } }
-  { const wL = 1 + (sireT && sireT.hand === "L" ? 0.5 : 0) + (damT && damT.hand === "L" ? 0.5 : 0);
-    const wR = 1 + (sireT && sireT.hand === "R" ? 0.5 : 0) + (damT && damT.hand === "R" ? 0.5 : 0);
-    t.hand = Math.random() * (wL + wR) < wL ? "L" : "R"; }
+  /* 季節：得意・苦手はそれぞれ最大1つで、付かないこともある。付く確率は基本10%、同じ側を持つ親1頭ごとに+12ポイント、上限55%。季節の選び方は親寄せ重み */
+  { let pG = 0.10, pB = 0.10;
+    for(const pt of [sireT, damT]){ if(!pt) continue; if(pt.seasonGood != null) pG += 0.12; if(pt.seasonBad != null) pB += 0.12; }
+    if(Math.random() < Math.min(pG, 0.55)){
+      const wg = [0,1,2,3].map(s => 1 + (sireT && sireT.seasonGood === s ? 0.5 : 0) + (damT && damT.seasonGood === s ? 0.5 : 0));
+      let sum = wg.reduce((a,b)=>a+b,0), r = Math.random() * sum; t.seasonGood = 0;
+      for(let s = 0; s < 4; s++){ r -= wg[s]; if(r < 0){ t.seasonGood = s; break; } } }
+    if(Math.random() < Math.min(pB, 0.55)){
+      const rest = [0,1,2,3].filter(s => s !== t.seasonGood);
+      const wb = rest.map(s => 1 + (sireT && sireT.seasonBad === s ? 0.5 : 0) + (damT && damT.seasonBad === s ? 0.5 : 0));
+      let sum = wb.reduce((a,b)=>a+b,0), r = Math.random() * sum; t.seasonBad = rest[rest.length - 1];
+      for(let i = 0; i < rest.length; i++){ r -= wb[i]; if(r < 0){ t.seasonBad = rest[i]; break; } } } }
+  /* 左右回り：最大1方向で、どちらも付かなければ中立。確率は季節と同じ形 */
+  { let pL = 0.10, pR = 0.10;
+    for(const pt of [sireT, damT]){ if(!pt) continue; if(pt.hand === "L") pL += 0.12; else if(pt.hand === "R") pR += 0.12; }
+    const r = rollTraitSide(Math.min(pL, 0.55), Math.min(pR, 0.55));
+    t.hand = r === "plus" ? "L" : r === "minus" ? "R" : null; }
   /* 継承しない（運び・メンタル系） */
   t.fresh = rollPlainSlot("teppo", "tataki");
   t.spread = rollPlainSlot("mura", "stable");
@@ -3518,9 +3532,7 @@ function buildTraitPred(t){
 function ensureTraits(h){
   if(!h.traits) h.traits = genTraits(h, null, null);
   const t = h.traits;
-  if(t.seasonGood == null){ t.seasonGood = irnd(0, 3); do { t.seasonBad = irnd(0, 3); } while(t.seasonBad === t.seasonGood); }
-  if(t.seasonBad == null || t.seasonBad === t.seasonGood){ do { t.seasonBad = irnd(0, 3); } while(t.seasonBad === t.seasonGood); }
-  if(!t.hand) t.hand = Math.random() < 0.5 ? "L" : "R";
+  /* 季節と左右回りの null は「なし」が正規の値。再生成はしない */
   if(!t.known) t.known = { fresh:false, tsume:false, big:false, spread:false };
   if(ageOf(h) >= 2 && !t.pred) t.pred = buildTraitPred(t);
   return t;
@@ -3549,7 +3561,7 @@ function traitRaceMods(h, race){
   const seas = seasonOfMonth(S.month);
   if(seas === t.seasonGood) f *= 1.01; else if(seas === t.seasonBad) f *= 0.99;
   const hd = courseHand(race);
-  if(hd) f *= hd === t.hand ? 1.01 : 0.99;
+  if(hd && t.hand) f *= hd === t.hand ? 1.01 : 0.99;
   const lateP = t.gate === "good" ? 0.01 : t.gate === "bad" ? 0.20 : 0.05;
   if(Math.random() < lateP){ f *= 0.96; out.late = true; }
   out.factor = f;
@@ -3598,8 +3610,11 @@ function traitSection(h){
   const t = h.traits;
   if(!t) return "";
   const vis = [];
-  vis.push(t.hand === "L" ? "左回り巧者" : "右回り巧者");
-  vis.push("季節：得意" + SEASON_NAMES[t.seasonGood] + "／苦手" + SEASON_NAMES[t.seasonBad]);
+  if(t.hand) vis.push(t.hand === "L" ? "左回り巧者" : "右回り巧者");
+  { const sp = [];
+    if(t.seasonGood != null) sp.push("得意" + SEASON_NAMES[t.seasonGood]);
+    if(t.seasonBad != null) sp.push("苦手" + SEASON_NAMES[t.seasonBad]);
+    if(sp.length) vis.push("季節：" + sp.join("／")); }
   if(t.pasture === "refresh") vis.push("放牧リフレッシュ型");
   else if(t.pasture === "lax") vis.push("放牧で緩む型");
   if(t.gate === "good") vis.push("スタート巧者");
@@ -4264,12 +4279,12 @@ function pushFig(o, fig){
   if(o.peakRating == null || o.rating > o.peakRating) o.peakRating = o.rating; /* 生涯最高の保持レート（表示用に記録） */
   if(typeof S !== "undefined" && S && o.name){
     if(o.farm != null){ if(o.yFigYear !== S.year){ o.yFigYear = S.year; o.yFig = 0; } if(fig > (o.yFig || 0)) o.yFig = fig; }
-    /* 歴代レーティングTop5（オーナー決定 2026-12-03：残すのは5頭だけ） */
+    /* 歴代レーティングTop5（残すのは5頭だけ。記録するのは保持レートの最高） */
     const top = (S.figTop5 = S.figTop5 || []);
     const owner = o.farm != null ? ((S.rivalFarms && S.rivalFarms[o.farm] || {}).name || "") : myFarmName();
     const ex = top.find(t => t.name === o.name);
-    if(ex){ if(fig > ex.fig){ ex.fig = fig; ex.y = S.year; ex.owner = owner; } }
-    else top.push({ name: o.name, fig, y: S.year, owner });
+    if(ex){ if(o.peakRating > ex.fig){ ex.fig = o.peakRating; ex.y = S.year; ex.owner = owner; } }
+    else top.push({ name: o.name, fig: o.peakRating, y: S.year, owner });
     top.sort((a, b) => b.fig - a.fig); if(top.length > 5) top.length = 5;
   }
 }
@@ -5461,7 +5476,7 @@ function sireWorldLine(name){
   const sw = (S.sireWorld || {})[name];
   if(sw){ starts += sw.starts; wins += sw.wins; gw += sw.gw; g1w += sw.g1w; }
   if(!starts) return "産駒出走なし";
-  return starts + "走 " + wins + "勝（重賞" + gw + "・G1級" + g1w + "）";
+  return "重賞" + gw + "勝・G1級" + g1w + "勝";
 }
 /* 牝馬セリで他牧場が買う（世界構想 2026-12-03）：売却された繁殖牝馬の待機プールを処理する。
    買われなかった牝馬はここで記録が終わる。買われた牝馬は他牧場の繁殖牝馬になる（片道1回だけ追う） */
@@ -5604,7 +5619,7 @@ function viewRatings(){
       if(sh) return "<span class='horse-link' data-sold-horse='" + sh.id + "'>" + t.name + "</span>";
       return t.name;
     };
-    html += "<h4>歴代レーティング Top5</h4><table><tr><th>馬名</th><th>所属</th><th>レーティング</th><th>記録年</th></tr>" + t5.map(t => "<tr><td>" + linkOf(t) + "</td><td>" + t.owner + "</td><td>" + t.fig + "</td><td>" + t.y + "年</td></tr>").join("") + "</table>";
+    html += "<h4>歴代レーティング Top5</h4><table><tr><th>馬名</th><th>所属</th><th>レーティング</th><th>記録年</th></tr>" + t5.map(t => "<tr><td>" + linkOf(t) + "</td><td>" + t.owner + "</td><td>" + Math.floor(t.fig) + "</td><td>" + t.y + "年</td></tr>").join("") + "</table>";
   }
   return html;
 }
@@ -5618,7 +5633,7 @@ function rivalDetailHtml(rh){
     + "<dt>血統</dt><dd>父 " + (rh.sire || "―") + " ／ 母 " + (rh.dam || "―") + " ／ 母父 " + (rh.bms || "―") + "</dd>"
     + "<dt>適性</dt><dd>" + rh.surface + " " + rh.distMin + "-" + rh.distMax + "m・" + (G_DISP[rh.gtype] || rh.gtype || "普通") + "</dd>"
     + "<dt>能力</dt><dd>スピード " + rankOf(rivalParamNow(rh, "spd")) + " ／ スタミナ " + rankOf(rivalParamNow(rh, "sta")) + " ／ 根性 " + rankOf(rivalParamNow(rh, "gut")) + "</dd>"
-    + "<dt>レーティング</dt><dd>" + (rh.rating != null ? rh.rating : "―") + (rh.bestFig != null ? "（最高fig " + rh.bestFig + "）" : "") + "</dd>"
+    + "<dt>レーティング</dt><dd>" + (rh.rating != null ? rh.rating : "―") + (rh.bestFig != null ? "（最高fig " + Math.floor(rh.bestFig) + "）" : "") + "</dd>"
     + "<dt>戦績</dt><dd>" + (rh.starts || 0) + "戦" + (rh.wins || 0) + "勝（G1級 " + (rh.g1 || 0) + "勝／重賞 " + (rh.gw || 0) + "勝）</dd>"
     + "<dt>状態</dt><dd>状態" + Math.round(rh.condition || 0) + " 疲労" + Math.round(rh.fatigue || 0) + " 芯疲労" + Math.round(rh.deepF || 0) + (rh.resting ? "・休養中" : "") + "</dd>"
     + ((rh.awards && rh.awards.length) ? "<dt>表彰</dt><dd>" + rh.awards.map(a => a.y + "年 " + a.t).join("、") + "</dd>" : "")
@@ -5626,13 +5641,13 @@ function rivalDetailHtml(rh){
   const figs = (rh.figs || []).slice(-12).reverse();
   if(figs.length){
     html += "<h3>figの推移（新しい順）</h3><table><tr><th>時期</th><th>fig</th></tr>"
-      + figs.map(f => { const d = fromAbs(f.abs); return "<tr><td>" + d[0] + "年" + d[1] + "月第" + d[2] + "週</td><td>" + f.fig + "</td></tr>"; }).join("") + "</table>";
+      + figs.map(f => { const d = fromAbs(f.abs); return "<tr><td>" + d[0] + "年" + d[1] + "月第" + d[2] + "週</td><td>" + Math.floor(f.fig) + "</td></tr>"; }).join("") + "</table>";
   }
   /* 戦績記録：レート対象（リステッド以上の平地・障害重賞）の全記録を新しい順に出す。
      figは記録のある分だけ（fig履歴とG1記録から時期で引く）。初期生成の過去分は記録が無い */
   const figByAbs = {};
-  for(const f of (rh.figs || [])) figByAbs[f.abs] = f.fig;
-  for(const g of (rh.g1Log || [])) if(g.fig != null) figByAbs[g.abs] = g.fig;
+  for(const f of (rh.figs || [])) figByAbs[f.abs] = Math.floor(f.fig);
+  for(const g of (rh.g1Log || [])) if(g.fig != null) figByAbs[g.abs] = Math.floor(g.fig);
   let recs = (rh.results || []).filter(r => raceLevelOf(r.grade) >= 4).map(r => ({ abs: resultAbsOf(r), when: r.when, race: r.race, grade: r.grade || "", finish: r.finish, prize: r.prize || 0 }));
   if(!recs.length && (rh.g1Log || []).length) recs = rh.g1Log.map(g => ({ abs: g.abs, when: null, race: g.race, grade: g.grade || "", finish: g.finish, prize: 0 }));
   recs.sort((a, b) => b.abs - a.abs);
@@ -8915,7 +8930,7 @@ function openStallion(name){
     + (st.weight != null ? "<dt>馬体重</dt><dd>"+st.weight+"kg</dd>" : "")
     + (st.jizoku ? "<dt>持続</dt><dd>🌱 持続の特性あり（衰えにくい）</dd>" : "")
     + (st.mutation ? "<dt>変異因子</dt><dd>🧬 変異因子あり</dd>" : "")
-    + (st.record ? "<dt>現役成績</dt><dd>"+st.record+"</dd>" : "")
+    + (st.record ? "<dt>総評</dt><dd><details><summary>現役時代の総評</summary>"+st.record+"</details></dd>" : "")
     + "<dt>血統</dt><dd>父 "+(st.sire||"―")+" ／ 母 "+(st.dam||"―")+" ／ 母父 "+(st.bms||"―")+"</dd>"
     + "</dl>"
     + "<h3>血統表</h3>" + pedigreeTable(st) + inbredPedigreeHtml(st);
@@ -8940,7 +8955,7 @@ function viewStallions(){
     document.querySelectorAll("[data-stallion]").forEach(el => el.onclick = () => openStallion(el.getAttribute("data-stallion"))); /* v3.1：種牡馬の詳細（血統表） */
   }, 0);
   const list = sortedStallions();
-  const rows = list.map(st=>"<tr><td><button data-fav='"+st.name+"' class='ghost' title='お気に入り'>"+((S.favs||[]).includes(st.name)?"★":"☆")+"</button> <span class='horse-link' data-stallion='"+st.name+"'>"+st.name+"</span>"+(isHomebredStallion(st)?" <span class='ok'>自家製</span>":"")+(()=>{ const hh = S.horses.find(x=>x.name===st.name); return (hh && hh.studYear!=null) ? " <span class='sub'>供用"+(S.year-hh.studYear+1)+"年目</span>" : ""; })()+(st.birthYear != null ? " <span class='sub'>"+(S.year-st.birthYear)+"歳</span>" : "")+((!st.retired && st.retireAge != null && st.birthYear != null && (S.year-st.birthYear) >= st.retireAge) ? " <span class='bad'>今年限り</span>" : "")+(st.record ? "<br><span class='sub'>"+st.record+"</span>" : "")+"<br><span class='sub'>産駒成績（世界）：" + sireWorldLine(st.name) + "</span>"+(st.fresh?" <span class='ok'>NEW</span>":"")+(st.mutation?" <span class='ok'>🧬変異因子</span>":"")+(st.jizoku?" <span class='ok'>🌱持続</span>":"")+(st.sire?" <span class='sub'>父 "+st.sire+"</span>":"")+"</td><td>"+(st.region==="overseas"?"海外":"国内")+"</td><td>"+st.surface+"</td><td>"+st.dist[0]+"-"+st.dist[1]+"m</td><td>"+st.growth+"</td><td>"+inheritOf(st)+"</td><td>"+st.fee_tier+"</td><td>"+stallionTendency(st)+"</td><td>"+(()=>{ const br = branchOfSire(st.name); if(br) return br.founder+"系（"+BRANCH_TIER_NAMES[br.tier]+"）<br><span class='sub'>"+branchPhrase(br)+"</span>"; const ln = stallionMajorLine(st); return ln ? ln+"<br><span class='sub'>"+LINE_TRAITS[ln].phrase+"</span>" : "―"; })()+"</td><td>"+(stallionFee(st)===0 ? "無料" : fee(st.fee_tier))+"</td><td>"+(st.weight != null ? st.weight+"kg" : "―")+"</td></tr>").join("");
+  const rows = list.map(st=>"<tr><td><button data-fav='"+st.name+"' class='ghost' title='お気に入り'>"+((S.favs||[]).includes(st.name)?"★":"☆")+"</button> <span class='horse-link' data-stallion='"+st.name+"'>"+st.name+"</span>"+(isHomebredStallion(st)?" <span class='ok'>自家製</span>":"")+(()=>{ const hh = S.horses.find(x=>x.name===st.name); return (hh && hh.studYear!=null) ? " <span class='sub'>供用"+(S.year-hh.studYear+1)+"年目</span>" : ""; })()+(st.birthYear != null ? " <span class='sub'>"+(S.year-st.birthYear)+"歳</span>" : "")+((!st.retired && st.retireAge != null && st.birthYear != null && (S.year-st.birthYear) >= st.retireAge) ? " <span class='bad'>今年限り</span>" : "")+(st.record ? "<details><summary class='sub'>総評</summary><span class='sub'>"+st.record+"</span></details>" : "")+"<br><span class='sub'>産駒成績（世界）：" + sireWorldLine(st.name) + "</span>"+(st.fresh?" <span class='ok'>NEW</span>":"")+(st.mutation?" <span class='ok'>🧬変異因子</span>":"")+(st.jizoku?" <span class='ok'>🌱持続</span>":"")+(st.sire?" <span class='sub'>父 "+st.sire+"</span>":"")+"</td><td>"+(st.region==="overseas"?"海外":"国内")+"</td><td>"+st.surface+"</td><td>"+st.dist[0]+"-"+st.dist[1]+"m</td><td>"+st.growth+"</td><td>"+inheritOf(st)+"</td><td>"+st.fee_tier+"</td><td>"+stallionTendency(st)+"</td><td>"+(()=>{ const br = branchOfSire(st.name); if(br) return br.founder+"系（"+BRANCH_TIER_NAMES[br.tier]+"）<br><span class='sub'>"+branchPhrase(br)+"</span>"; const ln = stallionMajorLine(st); return ln ? ln+"<br><span class='sub'>"+LINE_TRAITS[ln].phrase+"</span>" : "―"; })()+"</td><td>"+(stallionFee(st)===0 ? "無料" : fee(st.fee_tier))+"</td><td>"+(st.weight != null ? st.weight+"kg" : "―")+"</td></tr>").join("");
   const fsel = (id, cur, pairs) => "<select id='"+id+"'>" + pairs.map(p=>"<option value='"+p[0]+"'"+(cur===p[0]?" selected":"")+">"+p[1]+"</option>").join("") + "</select>";
   const retiredN = S.stallions.filter(st=>st.retired).length;
   return "<div class='sub'>種牡馬は世代交代します。引退した種牡馬には種付けできません（最終年は年初に予告されます）。現在 "+list.length+" 頭が供用中（引退済み "+retiredN+" 頭）。種付け料はティア別の設計値です。名前をクリックすると詳細（5世代血統表）が見られます。</div>"
@@ -9164,7 +9179,7 @@ function viewManual(){
     "生まれた産駒のうち、ごくまれに（1%）生まれつきの二つ名を持つ「素質馬」がいます。誕生時にトピックでお知らせし、馬のページと各リストに 🌟『二つ名』と出ます。馬一覧の絞り込み「素質馬のみ」でも探せます。二つ名ごとに授かる強みが違い、遺伝はしません。<br>・<b>天才</b>：全ての素質に恵まれます<br>・<b>疾風</b>：スピードの素質に恵まれます<br>・<b>千里馬</b>：スタミナの素質に恵まれます<br>・<b>鉄心</b>：根性の素質に恵まれます<br>・<b>重馬場の鬼</b>：重・不良の馬場でこそ真価を発揮します<br>・<b>馬場知らず</b>：馬場状態に左右されません<br>・<b>鉄馬</b>：故障しにくく、輸送の疲れも半分です<br>・<b>豪脚</b>：末脚の切れ味が自慢です<br>・<b>逃げ切り名人</b>：逃げ・先行でしぶとい脚を使えます<br>・<b>万能</b>：どの脚質でも平均以上に走れます<br>・<b>大駆け</b>：人気薄のときにこそ燃えます<br>・<b>タフガイ</b>：疲れにくく、状態も崩しにくいです<br>・<b>仔出しの良さ</b>：繁殖で受胎しやすい体質です<br>・<b>稀代のジャンパー</b>：距離適性に関係なく障害競走で真価を発揮します（平地では実力が割り引かれます）");
   h += sec("🧬 馬特性（v6.0）",
     "素質馬とは別に、全ての馬が静かに持っている個性です。同タイプは1つまで、同時に表れるのは5つまで。<br>"
-    + "・<b>最初から見えるもの</b>：左右回りの巧拙（左＝東京・新潟・中京。得意な回りで+1%、逆は−1%）、季節の得意・苦手（3月起点の3か月ごと。得意+1%／苦手−1%）、放牧の型（リフレッシュ型／緩む型）、ゲート（スタート巧者／ゲート難。出遅れの起こりやすさが変わり、出遅れると−4%）、疲労の抜けの早さ、状態の波、故障リスク（「故障しやすい」は故障率が通常の約2倍）。<br>"
+    + "・<b>最初から見えるもの</b>：左右回りの巧拙（左＝東京・新潟・中京。得意な回りがある馬は得意な回りで+1%、逆は−1%）、季節の得意・苦手（付く馬と付かない馬がある。3月起点の3か月ごと。得意+1%／苦手−1%）、放牧の型（リフレッシュ型／緩む型）、ゲート（スタート巧者／ゲート難。出遅れの起こりやすさが変わり、出遅れると−4%）、疲労の抜けの早さ、状態の波、故障リスク（「故障しやすい」は故障率が通常の約2倍）。<br>"
     + "・<b>走って分かるもの</b>（スタッフ予想→実走で確定）：休み明けの型（鉄砲＝10週以上空けた初戦で+1%／叩き良化＝休み明け初戦−1%・2戦目+1%）、使い詰め（間隔を空けずに走るほど+0.5%ずつ、上限+2%）、大舞台型（G1級でのみ+1%）、レースのブレ（ムラ／安定型）。<br>"
     + "・<b>継承</b>：体質・回復系（放牧・故障しやすい・疲労の抜け・状態の波・季節・左右回り）は、親が持っていると子に表れやすくなります。運び・メンタル系（休み明け・使い詰め・大舞台・ブレ・ゲート）は継承しません。<br>"
     + "・<b>故障リスク高の馬と自動出走</b>：一括設定で「間隔を広げる」を選ぶと（初期設定）、自動出走では一般レースの間隔が最低中8週・年間目標4戦になります。馬ごとの設定表でも ⚠故障リスク高 と表示されます。");
@@ -11183,6 +11198,6 @@ $("#importFile").onchange = (ev) => {
 $("#horseModal").onclick = e => { if(e.target.id==="horseModal") e.target.style.display="none"; };
 boot();
 </script>
-<footer>競馬シミュレーター（趣味） v3.1</footer>
+<footer>競馬シミュレーター（趣味） v3.2</footer>
 </body>
 </html>
