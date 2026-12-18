@@ -2063,7 +2063,7 @@ function substituteAncestor(name, year, group){
 function initState(){ invalidateIdx(); /* v7.6 */
   S = { year:2026, month:1, week:1, calVer:2, ver:3, goingSeed:(Math.random()*4294967296)>>>0, funds:50000, horses:[], stallions: JSON.parse(JSON.stringify(DATA.stallions)),
         courseRecords:{}, raceRecords:{}, recordLog:[], chronicle:[], statsBirths:{}, topics:[], notices:[], yearEndDone:false, phase:"choose", candidates:[], salePool:[], saleYear:2026, usedTemplates:[], firstMatingDone:false,
-        giftQueue:[], giftAprDone:false, giftDecDone:false, giftSet:null, favs:[], mile:null, farmWins:0, farmPrize:0, kanmuri:"", soldHorses:[], autoRotDefault:8, autoPolicyDefault:"積極", autoRangePlusDefault:true, autoBulkOpen:false, retiredOpen:false, hofOpen:false, facilitiesOpen:false, branchOpen:false, topicsOpen:false, noticesOpen:false, autoOverseasPolicy:"消極的", ovFreezeLine:4, raceDifficulty:"normal", ovTargets:[],
+        giftQueue:[], giftAprDone:false, giftDecDone:false, giftSet:null, favs:[], mile:null, farmWins:0, farmPrize:0, kanmuri:"", soldHorses:[], autoRotDefault:8, autoPolicyDefault:"積極", autoRangePlusDefault:200, autoBulkOpen:false, retiredOpen:false, hofOpen:false, facilitiesOpen:false, branchOpen:false, topicsOpen:false, noticesOpen:false, autoOverseasPolicy:"消極的", ovFreezeLine:4, raceDifficulty:"normal", ovTargets:[],
         mattari: mattariDefault(), retirePolicyDefault:"logic", retireQueue:[], mareLimit:5, debutLimit:5, auctionYear:0, auctionPool:[],
         lineState:{}, meltNickUsed:false, nicks:{}, nickCand:{}, nickRecord:{}, lineNickStat:{}, branches:{}, branchRecord:{}, branchSeq:0, jockeys: seedJockeys(), jockeySeq: 26, jockeyOpen: false }; /* v7.0：子系統／騎手 */ /* v6.2：ニックス成立（個体）／候補／実績／初期ニックスの+2対象（セーブ別ランダム） */ /* v6.2：特別ニックス（メルトスイート×カルストンライトオ）の初回使用フラグ */ /* v3.4：牝系の確立状態（始祖ID→{streak, estYear, decline}） */ /* v3.1：まったりモード（自動運転）と引退方針・年末確認キュー。頭数上限（繁殖牝馬／1世代のデビュー馬）はプレイヤー設定可・既定20・最小値なし */
   initStallionRoster(); /* v3.0：各エントリに birthYear／retireAge／retired／fictional と bmsLine を用意する */
@@ -4139,7 +4139,7 @@ function runRace(race, entries){
       /* 項目289：勝ち数カウンター（勝った瞬間に加算。以後の集計は保存値で成り立つ） */
       if(isG1Grade(race.grade)) h.g1Wins = (h.g1Wins || 0) + 1;
       if(GRADED_SET.includes(race.grade)) h.gradedWins = (h.gradedWins || 0) + 1;
-      const _flv = raceLevelOf(race.grade); const _fl = _flv >= 10 ? 9 : _flv >= 8 ? 8 : _flv >= 6 ? 6 : 0; if(_fl > (h.floorLv || 0)) h.floorLv = _fl;
+      const _flv = raceLevelOf(race.grade); const _fl = _flv >= 10 ? 9 : _flv >= 8 ? 7 : _flv >= 6 ? 5 : 0; if(_fl > (h.floorLv || 0)) h.floorLv = _fl;
       if(race.name === "日本ダービー" && courseOf(race, S.year) === "東京") h.derbyWin = true;
       if(CONQUEST_GRADES.includes(race.grade)) updateConquest(rec, h); /* 項目290：カレンダーの制覇記録はカレンダー側で持つ */
     } /* v7.7：リステッド勝ちでは立たない（従来は明示リストに L が混ざっていた） */
@@ -4425,7 +4425,7 @@ function rivalRaceCredit(rh, race, fig, won, finish){
   rh.lastRaceAbs = rh.lastAbs; /* 自牧場の lastRaceAbs の鏡（autoDueAbs・autoPaceGap・autoUpcomingBig が読む） */
   if(won){
     if(GRADED_SET.includes(race.grade)) rh.gradedWin = true; /* horseClass の材料（自牧場と同じ） */
-    const _fl = lv >= 10 ? 9 : lv >= 8 ? 8 : lv >= 6 ? 6 : 0; if(_fl > (rh.floorLv || 0)) rh.floorLv = _fl; /* 項目289 の保存フロアと同じ形 */
+    const _fl = lv >= 10 ? 9 : lv >= 8 ? 7 : lv >= 6 ? 5 : 0; if(_fl > (rh.floorLv || 0)) rh.floorLv = _fl; /* 項目289 の保存フロアと同じ形 */
   }
   if(lv >= 3 && finish != null) (rh.gLog = rh.gLog || []).push({ abs: absWeek(), race: race.name, grade: race.grade, finish });
   if(won){ rh.winStreak = (rh.winStreak || 0) + 1; if(lv === 8) rh.wG2 = (rh.wG2 || 0) + 1; else if(lv === 6 || race.grade === "L") rh.wG3L = (rh.wG3L || 0) + 1; }
@@ -5097,7 +5097,7 @@ function rivalEntryPlan(wk, planAbs){
       }
       /* レベル判定外し（他牧場・国内古馬重賞） */
       if(planAbs < autoDueAbs(rh, ty, graded || Math.abs(raceLevelOf(race.grade) - targetLv) <= 1 || !!cplanR)) continue; /* 項目374：間隔は自牧場の autoDueAbs そのもの。レベル適合（差1以内）の候補とクラシックの段階レースは重賞側の間隔で見る（年間上限はクラシックの確保で守る） */
-      if(!cplanR && targetLv >= 9 && !G1_GRADES.includes(race.grade)){ /* クラシック目標の馬は目標レース分の確保（classicBudgetOk）で守る */
+      if(!cplanR && targetLv >= 8 && !G1_GRADES.includes(race.grade)){ /* クラシック目標の馬は目標レース分の確保（classicBudgetOk）で守る */
         if(reserveCache == null) reserveCache = autoG1Reserve(rh, ty, planAbs); /* 項目374：G1リザーブの数え上げも自牧場の autoG1Reserve を共用 */
         if(AUTO_CAP - (autoStartsInYear(rh, ty) + 1) < reserveCache) continue;
       }
@@ -6031,9 +6031,10 @@ function weeklyEvents(){
    世代G1の実績ゲート（ラダー）は廃止した。世代G1の出走は賞金ラインを基準にした賞金順の選定で決まる。
    方針トグル（v2.1改訂）：馬ごとの方針が「慎重」なら世代例外そのものを使わず v2.0 の動きに戻る
    （重賞はOPのみ・温存とリザーブも同様）。「積極」が既定
-   適性±200許容（v2.3・オーナー決定）：自動判定の距離範囲は、許容ONの馬だけ ±200m 広げて見る
-   （autoRangeOf）。適性下限2200以上の馬は2歳新馬・未勝利（最長2000m）に適性内の受け皿が無く
-   デビューできない問題への対処。既定は許容する、馬ごと・全体の既定で切り替えられる */
+   距離許容（v2.3で±200の2択として導入し、3択化）：自動判定の距離範囲は、馬ごとの設定
+   （しない／±200m／±400m）だけ広げて見る（autoRangeOf）。適性下限2200以上の馬は2歳新馬・未勝利
+   （最長2000m）に適性内の受け皿が無くデビューできない問題への対処。全体の既定は±200mで、
+   馬ごと・全体の既定で切り替えられる */
 const AUTO_TARGET = 6;          /* 年間の目標戦数（5〜7戦の中間） */
 const AUTO_CAP = 7;             /* 年間のハード上限 */
 const AUTO_COND_MIN = 50;       /* 自動登録する状態の下限（故障ゾーンは疲労70以上×状態40以下。疲労は eligibility が70以上を弾き、状態50以上で二重に安全側） */
@@ -6085,10 +6086,11 @@ function autoIsClassRace(race){ const rr = autoRaceRank(race); return rr >= 1 &&
    差0〜1が最優先帯で、差が開くほど後ろに置く（格下も差で扱う）。
    格上挑戦（レースレベルが目標レベルより上）は能力が伴う場合のみ許可する。能力は保持レート
    （レートが無い馬は能力値からの換算値）が、挑戦先レベルのレート帯下限から10点以内に
-   届いていること。格上挑戦で負けたら（勝てなかったら）、次に勝つまで格上挑戦を行わない。
-   判定は抽選の前に適用する（抽選自体は現行通り）。温存はレベル適合（差1以内）の候補には
+   届いていること。格上挑戦で6着以下なら（5着以内は負けに数えない）、挑戦先の格から
+   2つ下までのレースで3着以内に入るまで格上挑戦を行わない（2026-12-18）。判定は抽選の前に適用する（抽選自体は現行通り）。温存はレベル適合（差1以内）の候補には
    適用しない（オープン特別が前哨戦として使えるようにするため） */
 const LV_BAND_LO = { 10: 112, 8: 102, 6: 96, 4: 90, 3: 90 }; /* レベル別のレート帯下限 */
+const LV_LADDER = [10, 8, 6, 4, 3, 1]; /* 格のはしご（負け止めの外れる範囲に使う） */
 function lvAbilityRating(h, race){
   if(h.rating != null) return h.rating;
   if(h.farm != null) return rivalExpectedFig(h, race); /* 他牧場馬は期待figで換算（レートと同じ物差し） */
@@ -6104,9 +6106,13 @@ function lvClassUpOk(h, race){
 }
 function lvClassUpRecord(h, race, finish){
   if(isJumpRace(race)) return; /* 障害は平地の格上挑戦の止めに数えない */
-  if(finish === 1){ h._cuLock = false; return; } /* 勝てば再び格上挑戦できる */
+  const rl = raceLevelOf(race.grade);
+  if(h._cuLock){
+    const ci = LV_LADDER.indexOf(h._cuLockLv), ri = LV_LADDER.indexOf(rl);
+    if(finish <= 3 && (ci < 0 || ri <= ci + 2)) h._cuLock = false; /* 挑戦先の格から2つ下までのレースで3着以内なら外れる（2026-12-18） */
+  }
   if(autoGenLimit(race) > 0) return; /* 世代限定戦で負けても止めは付けない（2026-12-16） */
-  if(raceLevelOf(race.grade) > autoTargetLevel(h)) h._cuLock = true; /* 格上挑戦で負けたら止める（戦績を積む前に呼ぶこと） */
+  if(finish >= 6 && rl > autoTargetLevel(h)){ h._cuLock = true; h._cuLockLv = rl; } /* 格上挑戦で6着以下なら止める（5着以内は負けに数えない。2026-12-18） */
 }
 /* レースが世代限定ならその世代（2 or 3）、でなければ 0 を返す。条件の読み方は eligibility() と同一：
    「2歳」を含み「2歳以上」でない＝2歳限定、「3歳」（「3歳以上」の3歳ではない）を含み「3歳以上」でない＝3歳限定。
@@ -6191,7 +6197,7 @@ function autoAbilityLevel(h){
   return lv;
 }
 /* 項目272（オーナー設計）：実績フロア。勝ったことのある格に応じた下限——G1級勝ち→9／
-   G2級勝ち→8／G3級勝ち→6。G1勝ち馬が海外の大敗2回でフォーム8に落ち、国内G1まで
+   G2級勝ち→7／G3級勝ち→5（勝った格の1つ下）。G1勝ち馬が海外の大敗2回でフォーム8に落ち、国内G1まで
    閉ざされる「谷」（2026-11-27 実プレイ観測：オグリライラック／ゴールドロード）を潰す。
    G2番長（G1で勝ちきれないがG2では上位）とG3メインの主戦場も同じ形で守る */
 function careerFloorLevel(h){
@@ -6201,8 +6207,8 @@ function careerFloorLevel(h){
     if(r.finish !== 1) continue;
     const lv = raceLevelOf(r.grade);
     if(lv >= 10) f = Math.max(f, 9);
-    else if(lv >= 8) f = Math.max(f, 8);
-    else if(lv >= 6) f = Math.max(f, 6);
+    else if(lv >= 8) f = Math.max(f, 7);
+    else if(lv >= 6) f = Math.max(f, 5);
   }
   return f;
 }
@@ -6220,6 +6226,8 @@ function autoTargetLevel(h){
 function autoTargetLevelCalc(h){
   const form = autoFormLevel(h);
   let ab = autoAbilityLevel(h);
+  const _ageY = S.year - h.birthYear;
+  if(_ageY > 3 || (_ageY === 3 && S.month > 5)) ab = 1; /* 能力基準は3歳春まで。以後は走った結果（フォームと下限）で見る */
   if(ab > form){
     const starts = (h.results || []).filter(r => raceLevelOf(r.grade) >= 3); /* 項目261：OP以上（旧・2以上と同集合） */
     while(ab > form){
@@ -6271,14 +6279,14 @@ function autoCondOk(h, race, year){
   if(c.includes("牡") && !c.includes("牝") && h.sex!=="牡") return false;
   return true;
 }
-/* 適性±200許容（v2.3・オーナー決定）：自動判定で使う実効距離範囲を返す。許容ONの馬は
-   [distMin-200, distMax+200] に広げる。適性下限2200以上のステイヤーは、2歳の新馬・未勝利
+/* 距離許容（しない／±200m／±400m）：自動判定で使う実効距離範囲を返す。許容幅 t の馬は
+   [distMin-t, distMax+t] に広げる。適性下限2200以上のステイヤーは、2歳の新馬・未勝利
    （芝は最長2000m）に適性内のレースが存在せず、厳密判定のままだとデビューすらできないため。
    候補フィルタ・軽量フィット（温存／G1リザーブ）・採点の中心距離はすべてこの範囲で統一する。
    範囲は対称に広がるので中心は変わらず、適性内レースは許容レースより中心に近く、採点でも自然に優先される。
-   ローテーション指定（手動 eligibility・距離フィルタ無し）と手動登録には影響しない */
-const AUTO_RANGE_TOL = 400;
-function autoRangeOf(h){ const t = autoRangePlusOf(h) ? AUTO_RANGE_TOL : 0; return [h.distMin - t, h.distMax + t]; }
+   ローテーション指定（手動 eligibility・距離フィルタ無し）と手動登録には影響しない。
+   クラシック目標の±400m判定（classicDistOk）は別の判定で、こちらとは独立 */
+function autoRangeOf(h){ const t = autoRangeTolOf(h); return [h.distMin - t, h.distMax + t]; }
 /* 軽量フィット判定（数え上げ・先読み専用）：国内・馬場・距離・クラス・年齢性別条件 */
 /* 項目352：海外重賞の実績関門（eligibility と同一）を満たすか。温存・リザーブの数え上げでも
    同じ関門を見ないと、出られない重賞のために通常レースが止まる（専任馬の行き詰まり） */
@@ -6998,7 +7006,7 @@ function autoEntryPass(){
   const savedAhead = entryWeekAhead;
   const windowEnd = absWeek() + 3;
   /* まったりモード（v3.1）：ON＋自動出走トグルONのときは全現役馬が自動出走の対象
-     （馬ごとの autoEntry が OFF でも対象。出走間隔・方針・適性±200は馬ごとの設定を尊重する） */
+     （馬ごとの autoEntry が OFF でも対象。出走間隔・方針・距離許容は馬ごとの設定を尊重する） */
   const forceAll = autoActive() && S.mattari.auto.entry;
   for(const h of S.horses){
     if(h.status!=="racehorse" || h.retired || (!h.autoEntry && !forceAll)) continue;
@@ -7017,7 +7025,7 @@ function autoEntryPass(){
       }
       if(Object.keys(h.entries).some(a=>+a>=absWeek())) continue; /* 既に先行登録がある馬は触らない */
     }
-    const aRg = autoRangeOf(h); /* 適性±200許容（v2.3）：候補フィルタと採点の中心は実効範囲で見る */
+    const aRg = autoRangeOf(h); /* 距離許容込みの実効範囲：候補フィルタと採点の中心は実効範囲で見る */
     const mid = (aRg[0] + aRg[1]) / 2;
     const reserveCache = {};
     const reserveOf = yr => (yr in reserveCache) ? reserveCache[yr] : (reserveCache[yr] = autoG1Reserve(h, yr, absWeek() + 1)); /* 当週のG1には新規登録できないため、数え上げは来週から */
@@ -7100,7 +7108,7 @@ function autoEntryPass(){
            v5.6改革（オーナー承認）：リザーブは残りフィットG1全部を数え、G1自身はリザーブで止めない
            （年間上限は autoDueAbs 側で効く）。旧仕様は「最大3つまで」＋G1自身にも適用だったため、
            前哨戦で枠を使い切ると一番近いG1から犠牲になる逆転があった */
-        if(!cplanK && targetLv >= 9 && !race.regional && !(race.sector==="overseas" && expTier==="無制限") && !G1_GRADES.includes(race.grade)){ /* 項目260：無制限の海外遠征は国内G1リザーブに縛られない。項目261：リザーブはG1に出られるレベル（9以上）の馬だけ。項目299：地域条件戦はリザーブの対象外。クラシック目標の馬は目標レース分の確保（classicBudgetOk）で守る */
+        if(!cplanK && targetLv >= 8 && !race.regional && !(race.sector==="overseas" && expTier==="無制限") && !G1_GRADES.includes(race.grade)){ /* 項目260：無制限の海外遠征は国内G1リザーブに縛られない。項目261：リザーブはレベル8以上の馬だけ。項目299：地域条件戦はリザーブの対象外。クラシック目標の馬は目標レース分の確保（classicBudgetOk）で守る */
           const used = autoStartsInYear(h, yr);
           if(AUTO_CAP - (used + 1) < reserveOf(yr)) continue;
         }
@@ -8062,7 +8070,9 @@ function raceMatchesFilters(r){
    一括設定（全馬ON/OFF＋既定の出走間隔＋既定方針）は出走登録タブに置き、同じ部品・同じ保存先を使う。
    馬ごとの設定は出走登録タブの馬ごと設定欄と各馬のページ（方針の隣）の両方から変更できる。
    方針（積極／慎重）は v2.1 で追加：馬ごと h.autoPolicy（null＝全体の既定 S.autoPolicyDefault に従う）。
-   適性±200（許容する／適性内のみ）は v2.3 で追加：馬ごと h.autoRangePlus（null＝全体の既定 S.autoRangePlusDefault に従う、既定は許容する）。
+   距離許容（しない／±200m／±400m）は v2.3 の±200の2択を3択化したもの：馬ごと h.autoRangePlus
+   （0／200／400、null＝全体の既定 S.autoRangePlusDefault に従う、全体の既定は200）。
+   旧2択の保存値（true＝許容する／false＝適性内のみ）は、読むときに200／0として扱う。
    v2.4：一括設定パネルを details で畳めるようにし（開閉状態は S.autoBulkOpen、既定は閉）、
    パネル内の文字サイズを統一した（.autobulk。通常14px／compact 13.5px）。
    v2.2 で用語を整理：中N週の設定は「出走間隔」と呼ぶ（オーナー の言う「ローテーション」は出走指定のこと） */
@@ -8070,11 +8080,14 @@ const AUTO_ROT_PRESETS = [4, 6, 8, 12];
 function autoDefRot(){ return (S.autoRotDefault != null) ? S.autoRotDefault : 8; }
 function autoDefPolicy(){ return S.autoPolicyDefault === "慎重" ? "慎重" : "積極"; }
 function autoPolicyOf(h){ return (h && (h.autoPolicy === "慎重" || h.autoPolicy === "積極")) ? h.autoPolicy : autoDefPolicy(); }
-function autoDefRangePlus(){ return S.autoRangePlusDefault !== false; } /* 適性±200の全体既定（v2.3）：未設定なら許容する */
-function autoRangePlusOf(h){ return (h && typeof h.autoRangePlus === "boolean") ? h.autoRangePlus : autoDefRangePlus(); }
+function autoRangeTolValue(v){ if(v === true) return 200; if(v === false) return 0; const n = (typeof v === "number") ? v : ((typeof v === "string" && v !== "") ? +v : NaN); return (n === 0 || n === 200 || n === 400) ? n : null; } /* 距離許容の値を0／200／400へ正規化する。旧2択の true／false は200／0として読む */
+function autoDefRangeTol(){ const t = autoRangeTolValue(S.autoRangePlusDefault); return t == null ? 200 : t; } /* 距離許容の全体既定：未設定・不正値なら±200m */
+function autoRangeTolExplicit(h){ return (h && h.autoRangePlus != null) ? autoRangeTolValue(h.autoRangePlus) : null; } /* 馬ごとの明示設定（旧2択の保存値も200／0へ読み替える）。null＝全体の既定に従う */
+function autoRangeTolOf(h){ const t = autoRangeTolExplicit(h); return t == null ? autoDefRangeTol() : t; } /* 実効の許容幅。他牧場の馬は馬ごとの設定を持たないので全体の既定に従う */
+function autoRangeTolLabel(t){ return t === 0 ? "しない" : "±" + t + "m"; }
 function setAllAutoEntry(on){ for(const h of S.horses) if(h.status==="racehorse" && !h.retired) h.autoEntry = !!on; }
 function setAllAutoPolicy(p){ for(const h of S.horses) if(h.status==="racehorse" && !h.retired) h.autoPolicy = (p === "慎重" ? "慎重" : "積極"); }
-function setAllAutoRangePlus(on){ for(const h of S.horses) if(h.status==="racehorse" && !h.retired) h.autoRangePlus = !!on; }
+function setAllAutoRangeTol(t){ const v = autoRangeTolValue(t); for(const h of S.horses) if(h.status==="racehorse" && !h.retired) h.autoRangePlus = (v == null ? 200 : v); }
 function autoBulkHtml(){
   /* v2.4：パネルが縦に長くタブを占有するため、年ごとのまとめと同じ details で畳めるようにした。
      開閉状態は S.autoBulkOpen に保存し（既定は閉）、セーブに保存する */
@@ -8084,8 +8097,8 @@ function autoBulkHtml(){
     + "<label>既定の出走間隔：<select data-auto-defrot>" + AUTO_ROT_PRESETS.map(n=>"<option value='"+n+"'"+(autoDefRot()===n?" selected":"")+">中"+n+"週"+(n===8?"（標準）":"")+"</option>").join("") + "</select></label> "
     + "<label>既定方針：<select data-auto-defpolicy>" + ["積極","慎重"].map(p=>"<option value='"+p+"'"+(autoDefPolicy()===p?" selected":"")+">"+p+"</option>").join("") + "</select></label> "
     + "<button data-auto-allpolicy='積極'>全馬 積極</button> <button data-auto-allpolicy='慎重' class='ghost'>全馬 慎重</button> "
-    + "<label>既定の適性±200：<select data-auto-defrangeplus><option value='on'"+(autoDefRangePlus()?" selected":"")+">許容する</option><option value='off'"+(!autoDefRangePlus()?" selected":"")+">適性内のみ</option></select></label> "
-    + "<button data-auto-allrangeplus='on'>全馬 ±200許容</button> <button data-auto-allrangeplus='off' class='ghost'>全馬 適性内のみ</button> "
+    + "<label>既定の距離許容：<select data-auto-defrangeplus>" + [0, 200, 400].map(t=>"<option value='"+t+"'"+(autoDefRangeTol()===t?" selected":"")+">"+autoRangeTolLabel(t)+"</option>").join("") + "</select></label> "
+    + "<button data-auto-allrangeplus='200'>全馬 ±200m</button> <button data-auto-allrangeplus='400'>全馬 ±400m</button> <button data-auto-allrangeplus='0' class='ghost'>全馬 しない</button> "
     + "<label>海外遠征（自動）：<select data-auto-overseas>" + ["消極的","普通","積極的","無制限"].map(pol=>"<option value='" + pol + "'" + ((S.autoOverseasPolicy || "消極的")===pol ? " selected" : "") + ">" + pol + "</option>").join("") + "</select></label> "
     + "<label>遠征凍結ライン：<select data-ov-freeze>" + [[3,"3点"],[4,"4点（既定）"],[5,"5点"],[6,"6点"],[0,"凍結しない"]].map(([v,lb])=>"<option value='" + v + "'" + (ovFreezeLine()===v ? " selected" : "") + ">" + lb + "</option>").join("") + "</select></label> "
     + "<label>レース難度：<select data-race-difficulty>" + [["easy", "イージー"], ["normal", "ノーマル"], ["hard", "ハード"]].map(([v, lb]) => "<option value='" + v + "'" + ((S.raceDifficulty || "normal") === v ? " selected" : "") + ">" + lb + "</option>").join("") + "</select></label> "
@@ -8105,10 +8118,10 @@ function autoHorseRowsHtml(){
     + ["積極","慎重"].map(p=>"<option value='"+p+"'"+(h.autoPolicy===p?" selected":"")+">"+p+"</option>").join("") + "</select></td>"
     + "<td><select data-exp-policy='"+h.id+"'><option value=''"+(h.expPolicy==null?" selected":"")+">おまかせ（"+(effectiveExpTier(h) || "行かない")+"）</option>"
     + ["消極的","普通","積極的","無制限"].map(p=>"<option value='"+p+"'"+(h.expPolicy===p?" selected":"")+">"+p+"</option>").join("") + "</select></td>"
-    + "<td><select data-auto-rangeplus='"+h.id+"'><option value=''"+(h.autoRangePlus==null?" selected":"")+">既定（"+(autoDefRangePlus()?"許容する":"適性内のみ")+"）</option>"
-    + "<option value='on'"+(h.autoRangePlus===true?" selected":"")+">許容する</option><option value='off'"+(h.autoRangePlus===false?" selected":"")+">適性内のみ</option></select></td>"
+    + "<td><select data-auto-rangeplus='"+h.id+"'><option value=''"+(autoRangeTolExplicit(h)==null?" selected":"")+">既定（"+autoRangeTolLabel(autoDefRangeTol())+"）</option>"
+    + [0, 200, 400].map(t=>"<option value='"+t+"'"+(autoRangeTolExplicit(h)===t?" selected":"")+">"+autoRangeTolLabel(t)+"</option>").join("") + "</select></td>"
     + (canJump(h) ? "<td><select data-auto-jump='"+h.id+"'><option value='off'"+(!h.jumpAuto?" selected":"")+">OFF</option><option value='on'"+(h.jumpAuto?" selected":"")+">ON</option></select></td>" : "<td class='sub'>―</td>") + "<td>"+autoStartsInYear(h, S.year)+"戦</td></tr>").join("");
-  return "<div class='tscroll'><table class='autohorses' style='min-width:760px'><tr><th>馬名</th><th></th><th>自動出走</th><th>出走間隔</th><th>方針</th><th>遠征方針</th><th>適性±200</th><th>障害のみ</th><th>今年</th></tr>"+rows+"</table></div>";
+  return "<div class='tscroll'><table class='autohorses' style='min-width:760px'><tr><th>馬名</th><th></th><th>自動出走</th><th>出走間隔</th><th>方針</th><th>遠征方針</th><th>距離許容</th><th>障害のみ</th><th>今年</th></tr>"+rows+"</table></div>";
 }
 function autoHorsePanelHtml(){ return "<details class='autobulk' data-autohorses-fold" + (S.autoHorsesOpen ? " open" : "") + "><summary>🐴 馬ごとの自動出走設定</summary>" + autoHorseRowsHtml() + "</details>"; }
 /* ローテーション（出走指定）の馬ページ欄（v2.2）：現在の指定を外せるリストと、
@@ -8146,14 +8159,14 @@ function bindAutoEntryControls(){
   document.querySelectorAll("[data-auto-allpolicy]").forEach(b=>b.onclick=()=>{ setAllAutoPolicy(b.getAttribute("data-auto-allpolicy")); save(); render(); });
   document.querySelectorAll("[data-auto-policy]").forEach(sel=>sel.onchange=()=>{ const h = S.horses.find(x=>x.id===sel.getAttribute("data-auto-policy")); if(h){ h.autoPolicy = sel.value==="" ? null : sel.value; save(); render(); } });
   document.querySelectorAll("[data-exp-policy]").forEach(sel=>sel.onchange=()=>{ const h = S.horses.find(x=>x.id===sel.getAttribute("data-exp-policy")); if(h){ h.expPolicy = sel.value==="" ? null : sel.value; save(); render(); } }); /* 項目260：馬別遠征方針 */
-  document.querySelectorAll("[data-auto-defrangeplus]").forEach(sel=>sel.onchange=()=>{ S.autoRangePlusDefault = sel.value!=="off"; save(); render(); });
+  document.querySelectorAll("[data-auto-defrangeplus]").forEach(sel=>sel.onchange=()=>{ const t = autoRangeTolValue(sel.value); S.autoRangePlusDefault = (t == null ? 200 : t); save(); render(); });
   document.querySelectorAll("[data-auto-overseas]").forEach(sel=>sel.onchange=()=>{ S.autoOverseasPolicy = sel.value; save(); render(); });
   document.querySelectorAll("[data-ov-freeze]").forEach(sel=>sel.onchange=()=>{ S.ovFreezeLine = +sel.value; save(); render(); }); /* 項目272 */
   document.querySelectorAll("[data-race-difficulty]").forEach(sel=>sel.onchange=()=>{ S.raceDifficulty = sel.value; save(); render(); }); /* 項目297 */
   document.querySelectorAll("[data-ov-target]").forEach(cb=>cb.onchange=()=>{ const id = cb.getAttribute("data-ov-target"); if(!Array.isArray(S.ovTargets)) S.ovTargets = []; S.ovTargets = cb.checked ? [...new Set([...S.ovTargets, id])] : S.ovTargets.filter(x => x !== id); save(); render(); }); /* 項目298 */
   document.querySelectorAll("[data-auto-fragilecare]").forEach(sel=>sel.onchange=()=>{ S.fragileCare = sel.value === "on"; save(); render(); }); /* v6.0 */
-  document.querySelectorAll("[data-auto-allrangeplus]").forEach(b=>b.onclick=()=>{ setAllAutoRangePlus(b.getAttribute("data-auto-allrangeplus")==="on"); save(); render(); });
-  document.querySelectorAll("[data-auto-rangeplus]").forEach(sel=>sel.onchange=()=>{ const h = S.horses.find(x=>x.id===sel.getAttribute("data-auto-rangeplus")); if(h){ h.autoRangePlus = sel.value==="" ? null : sel.value==="on"; save(); render(); } });
+  document.querySelectorAll("[data-auto-allrangeplus]").forEach(b=>b.onclick=()=>{ setAllAutoRangeTol(b.getAttribute("data-auto-allrangeplus")); save(); render(); });
+  document.querySelectorAll("[data-auto-rangeplus]").forEach(sel=>sel.onchange=()=>{ const h = S.horses.find(x=>x.id===sel.getAttribute("data-auto-rangeplus")); if(h){ h.autoRangePlus = sel.value==="" ? null : autoRangeTolValue(sel.value); save(); render(); } });
   document.querySelectorAll("[data-auto-jump]").forEach(sel=>sel.onchange=()=>{ const h = S.horses.find(x=>x.id===sel.getAttribute("data-auto-jump")); if(h){ h.jumpAuto = sel.value==="on"; save(); render(); } }); /* v5.1 */
   /* v4.4.2：カレンダーへのジャンプボタンは廃止（自動出走設定は出走登録タブ内に集約） */
 }
@@ -9152,7 +9165,7 @@ function viewManual(){
   h += sec("🌧 馬場状態（良・稍重・重・不良）",
     "馬場状態は週ごと・競馬場ごとに変わります（芝とダートで別々）。出走登録タブでは、その週のレースに実況の馬場状態が付き、来週のレースには予想（約4回に3回は当たりますが、外れることもあります）が付きます。再来週以降は分かりません。<br>馬場が悪くなると全馬に低下がかかります（稍重 ×0.98／重 ×0.95／不良 ×0.92）。重・不良ではスタミナのある馬が相対的に有利になります。<br>各馬には隠れた「重馬場適性」があります（相性欄にスタッフ予想が出ます）。○の馬は低下を受けず、✕の馬は低下が深くなります（稍重 ×0.96／重 ×0.90／不良 ×0.84）。稍重以上の馬場で走ると適性が確定します。重馬場✕が確定した馬は、自動出走では開催週の馬場が重・不良のレースを避けます（登録は馬場が分かる前に行うものなので、予報では避けません）。");
   h += sec("🏟 馬場適性（芝／ダート）",
-    "馬場適性は芝とダート別々のマークで、<b>生まれた時から表示</b>されます（例：芝○ ダート✕）。係数は <b>○ 1.00／− 0.90／✕ 0.78</b> で、✕の馬場では勝負になりません。−の馬場では重賞級は苦しく、条件戦〜OPが主戦場になります。<br>受け継がれ方：両刀（○○）が配合に入ると、産駒はもう片方の適性に引っ張られます。確率の目安は次の通りです（どの結果も最低5%）。<br>・芝×芝 → 芝90%／両刀5%／ダート5%<br>・ダート×ダート → ダート90%／両刀5%／芝5%<br>・芝×ダート → 父側45%／母側45%／両刀約10%（系統の寄りで父側が最大±25%ずれる）<br>・両刀×芝 → 芝85%／両刀10%／ダート5%<br>・両刀×ダート → ダート85%／両刀10%／芝5%<br>・両刀×両刀 → 芝45%／ダート45%／両刀10%<br>両刀が絡んだ配合で生まれた専門型は、裏側のマークが − になります（○−型）。自動出走は ✕ の馬場のレースを避けます（手動登録は可能です）。また重賞については、その馬の「いい方の馬場」のレースが自動の対象です（ベストが − の馬は − の馬場の重賞に出ます。条件戦では ○ の馬場を優先しつつ − の馬場も使います）。さらに自動出走には「今のレベル」があり、近走の結果（その格で勝てば1つ上、大敗が続けば1つ下）と今の能力で決まります。充実して能力が届いた馬は実績を飛び越えて上の格に挑戦できますが、その格で大敗が続けば挑戦は止まります。レベルを超える古馬重賞には自動で入らないため、力の足りない馬が G1 に出続けることはありません（世代限定重賞と手動登録・指定は従来どおりです）。ただし実績の下限があり、ピークを過ぎるまでは、G1を勝った馬はレベル9、G2を勝った馬は8、G3を勝った馬は6を割りません。大敗が続いても自分の主戦場は閉ざされないため、G2で勝ってG1に挑戦し、戻ってくる往復も成立します。<br><b>適正調教</b>：方針で「適正調教（距離を伸ばす）」を選ぶと、能力ではなく距離適性が広がります。半年で1段階ずつ、長い方へ +100m ずつ（合計 +400m まで）。馬場の適性は、調教メニューの芝／ダートを続けることで、その馬場に少しずつ慣れていきます（半年で1段階）。ただし既に片方に ○ がある馬は − までで、後から両刀にはなりません（両刀は生まれつきだけ）。距離は1歳9月からピークを迎えるまで、馬場は3歳いっぱいまでです。距離の適正調教の間は通常の調教が止まり、疲労が溜まりやすくなります。調教で広げた適性は後天的なものなので、産駒には引き継がれません。");
+    "馬場適性は芝とダート別々のマークで、<b>生まれた時から表示</b>されます（例：芝○ ダート✕）。係数は <b>○ 1.00／− 0.90／✕ 0.78</b> で、✕の馬場では勝負になりません。−の馬場では重賞級は苦しく、条件戦〜OPが主戦場になります。<br>受け継がれ方：両刀（○○）が配合に入ると、産駒はもう片方の適性に引っ張られます。確率の目安は次の通りです（どの結果も最低5%）。<br>・芝×芝 → 芝90%／両刀5%／ダート5%<br>・ダート×ダート → ダート90%／両刀5%／芝5%<br>・芝×ダート → 父側45%／母側45%／両刀約10%（系統の寄りで父側が最大±25%ずれる）<br>・両刀×芝 → 芝85%／両刀10%／ダート5%<br>・両刀×ダート → ダート85%／両刀10%／芝5%<br>・両刀×両刀 → 芝45%／ダート45%／両刀10%<br>両刀が絡んだ配合で生まれた専門型は、裏側のマークが − になります（○−型）。自動出走は ✕ の馬場のレースを避けます（手動登録は可能です）。また重賞については、その馬の「いい方の馬場」のレースが自動の対象です（ベストが − の馬は − の馬場の重賞に出ます。条件戦では ○ の馬場を優先しつつ − の馬場も使います）。さらに自動出走には「今のレベル」があり、近走の結果（その格で勝てば1つ上、大敗が続けば1つ下）で決まります。3歳の春までは今の能力も見て、充実して能力が届いた馬は実績を飛び越えて上の格に挑戦できますが、その格で大敗が続けば挑戦は止まります。レベルを超える古馬重賞には自動で入らないため、力の足りない馬が G1 に出続けることはありません（世代限定重賞と手動登録・指定は従来どおりです）。ただし実績の下限があり、ピークを過ぎるまでは、G1を勝った馬はレベル9、G2を勝った馬は7、G3を勝った馬は5を割りません。大敗が続いても自分の主戦場は閉ざされないため、G2で勝ってG1に挑戦し、戻ってくる往復も成立します。<br><b>適正調教</b>：方針で「適正調教（距離を伸ばす）」を選ぶと、能力ではなく距離適性が広がります。半年で1段階ずつ、長い方へ +100m ずつ（合計 +400m まで）。馬場の適性は、調教メニューの芝／ダートを続けることで、その馬場に少しずつ慣れていきます（半年で1段階）。ただし既に片方に ○ がある馬は − までで、後から両刀にはなりません（両刀は生まれつきだけ）。距離は1歳9月からピークを迎えるまで、馬場は3歳いっぱいまでです。距離の適正調教の間は通常の調教が止まり、疲労が溜まりやすくなります。調教で広げた適性は後天的なものなので、産駒には引き継がれません。");
   h += sec("🐎 レースと出走登録",
     "レースは中央（JRA）・地方（Jpn重賞のみ）・海外（G1〜G3）があります。出走登録は3週先まで先行登録できます。<br>・未勝利の馬は新馬・未勝利戦だけに出られます<br>・海外の重賞に出るには、国内の重賞かリステッドで勝つか3着以内に入る必要があります<br>・クラスは勝ち数で上がり、4勝以上か重賞勝ちでオープン入りです<br>・レースでは毎回、故障の判定があります。基礎の確率は疲労で大きく変わり（30以下で0.4%、65で2.5%、85で15%、95超で28%）、調子が悪い（40以下）と1.5倍、斤量が重いと少し上がります。インブリードの濃い馬は疲労が低くても故障しやすく、最も濃い配合では1戦ごとに+8%されます。故障には名前があり（軽症：球節炎・蹄挫傷・フレグモーネ・鼻出血／重症：屈腱炎・骨折・蹄葉炎・繋靭帯炎）、名前ごとに休養期間と能力への影響が違います。故障歴は馬のページに残ります<br>・輸送でも疲労します。遠くの競馬場ほど大きく、2歳馬は1.5倍です<br>・疲労が100に達し、状態も50を切った馬は、出走すると競走中の故障で死亡することがあります（5%）。休んでいる間に死ぬことはありません。自動出走はそういう状態の馬を出さないので、実際に起きるのは無理に登録した時だけです<br>・3週連続で出走する「三連闘」になる登録をすると、確認の警告が出ます<br>・カレンダータブでは、過去に勝ったことのある重賞に「🏆制覇」の印が付きます（勝ち数と、最近勝った年・馬名も表示）。まだ勝っていない重賞探しに使えます<br>・馬の選択は、名前検索と絞り込み（⭐お気に入り／登録済みの馬だけ／出走できる馬だけ）と並び替え（年齢順・クラス順・名前順）ができます。⭐はお気に入りの印で、馬ごとに付け外しできます<br>・三冠路線（クラシック三冠・牝馬三冠・秋古馬三冠・ダート三冠・春古馬三冠）は、脚を勝つと残りの脚に優先候補が付き、その直前は路線外のレースを自動で足さなくなります<br>・3歳の牝馬は自動出走では牝馬限定戦に寄せて使います。オークス（2400m）に出られる牝馬は自動ではNHKマイルCに入らず、NHKマイルCに出た牝馬がその年にオークスへ回るローテも組みません。日本ダービーは、3歳で牡馬混合戦に勝ったことのある馬だけが進めます（手動登録とプレイヤーの指定はいつも通り出走できます）。4歳以上の牝馬は牝馬限定戦の路線を優先し、G1を勝った馬やトップレベルの馬は牡馬路線にも挑戦します<br>・3歳馬は自動出走では宝塚記念を使わず、自動指定でも避けます（手動登録とプレイヤーの指定では出走できます）<br>・JBC（クラシック／スプリント／レディスクラシック）とブリーダーズカップは開催地が毎年持ち回りになります（JBC2歳優駿は門別固定）<br>・G1級のレースを走った馬は8週間「休養」になり、その間は自動出走・自動指定がG1以外のレースを拾いません（手動登録とプレイヤーの指定はいつも通り出走できます）<br>・自動出走・自動指定では、見込み斤量が基準より3kg以上重くなるレース（ハンデ・別定）には入らない<br>・国内の平地レースには勝ち時計が付き、成績欄で上がり3Fも見られます。上がりは脚質と末脚の強さで決まります<br>・コースレコード（競馬場×馬場×距離）とレースレコード（レースごと）はカレンダータブの「⏱ レコード」で見られます。更新の履歴は牧場年表タブの一番下に残ります<br>・レースレコード（レースごとの歴代最速、対象は国内の名前付きレース）は勝ち時計で更新され、馬の戦歴ではレコードのタイムが赤字＋Rで表示され、寸評にも残ります<br>・名馬列伝タブでは、G1級5勝以上かつ生涯賞金10億円以上の名馬の列伝が読めます。牧場初の重賞・G1勝ち馬は条件を問わず対象で、殿堂馬は馬のページから任意で追加もできます。列伝は現役を終えた時に自動で書かれ、繁殖・種牡馬を終えると産駒編が追記されます。馬のページではメモも書けます。一覧から除外すると列伝文は削除されます");
   h += sec("🐴 障害競走",
@@ -9162,7 +9175,7 @@ function viewManual(){
   h += sec("✈️ 海外遠征の行きやすさと欧州適性",
     "海外のG1には「行きやすさ」が付いています（S／A／B／C／D）。日本馬の参戦・好走の実績が軸で、香港国際競走やドバイワールドカップデー、凱旋門賞などがS、ほとんど日本馬の行かないレースがC・Dです。出走登録タブとローテーション指定のリストに表示されます。自動遠征は馬ごとの「遠征方針」で決まります。おまかせの馬は実績とレベルから自動で段が決まります（牧場全体の設定が上限）。馬ごとに設定した段は、その段の資格を満たせば、牧場全体の設定より上の段でもそのまま効きます。行き先は日本馬が実際に行く63レースが土台で、普通は63レース全体（行きやすさA以上の条件はG1だけに付きます）、無制限だけが全レース対象です。サウジダービーとUAEダービーは前哨戦として格が下げてあり、重賞・リステッドで3着以内（OPは勝利）に入った馬のうち、海外適性○か輸送○のある馬（どちらも未確定の場合はスタッフ予想が○でも可）が自動遠征の対象になります。そのうち海外適性○の馬と、無敗の馬、リステッド・Jpn重賞を勝った馬は優先組として、ダービーの直前2週は他のレースを自動で入れずに送ります。サウジダービーを勝った馬は、そのままUAEダービーへ直行します。ダート三冠の脚（羽田盃・東京ダービー）で3着以内に入った馬は、次の脚が近い間（6週以内）は自動で海外に行きません。海外を走った馬は、帰国後の国内戦まで自動出走では5週空けます（海外で走ったレースと同じ距離の国内G1で、ちょうど4週空く場合だけ例外です）。<br>各馬には隠れた「欧州適性」があります（相性欄にスタッフ予想が出ます）。欧州（イギリス・フランス・アイルランド・ドイツ・イタリア）の芝でだけ効き、○は割り引かれず、−は×0.95、✕は×0.85になります。欧州の芝を走ると確定し、✕が確定した馬は自動出走では欧州の芝を避けます。重馬場適性や障害適性と同じく、父母から受け継ぎます。<br>また各馬には「海外適性」もあります（相性欄にスタッフ予想が出ます）。海外の全レースで効き、○は×1.005、✕は×0.995と、影響はごくわずかです。海外を走ると確定し、✕が確定した馬は自動出走では遠征を避けます。父母から受け継ぎます。<br>牧場設定で「遠征目標」を選ぶと、その路線に可能性のある馬（国内重賞・リステッドの実績があり、今の力がG1級に届き（レベル9以上＋能力の平均がG2級以上）、輸送○か海外○（予想込み）があり、距離が適性範囲に完全に収まり（±200の許容は見ません）、馬場・年齢条件が合う馬）に自動で目標が付きます。目標馬は長期滞在の形で前哨戦から本番まで送り込まれ、通常の自動出走・自動遠征からは外れて路線のレースだけを走ります。遠征の年間上限（G1級の回数）は目標には適用されません。三冠系の路線は、途中の脚で負けても残りの脚への挑戦が続きます（脚を取りこぼすと終了です）。レース難度（イージー／ノーマル／ハード）は牧場設定で変えられ、相手の強さだけに効きます（今の強さがノーマルです）。<br>馬ごとに「専任」（欧州／米国）を設定すると、その馬の自動出走はその地域のレースだけが対象になります。専任馬のために、各地域では重賞と同じ競馬場でMaiden（未勝利）と条件戦が開催されます（その地域の重賞がある週だけ。専任でない馬は出走できません）。条件戦は勝ち上がっても何度でも出走でき、その地域の条件戦で2勝するとOP扱いとなり、国内の実績が無くてもその地域の重賞に出走できます。条件戦はハンデ戦で、実績のある馬ほど重い斤量を背負います。G1級に勝利した馬は条件戦に出走できません。<br>段ごとの資格と年間の上限（数えるのはG1級の遠征だけです。G2以下は数えません）：<br>・消極的：G1を3勝以上した馬だけ、年1回まで<br>・普通：G1勝ちか重賞2勝以上。行きやすさA以上のG1のみ、年2回まで<br>・積極的：G2以上の実績があり、今の力もG1級（レベル9以上）に届く馬、年3回まで<br>・無制限：資格・上限なし。格の地板と国内G1リザーブも海外には適用しません<br>どの段でも、国内重賞・リステッドで勝利か3着以内の実績（出走の関門）と、遠征費（1,000万円）以上の資金が前提です。あわせて自動遠征にはレーティングの門があります（現在のレーティングで、G1は112以上、サウジカップ・ドバイワールドカップ・凱旋門賞・ブリーダーズカップクラシック・キングジョージ六世＆クイーンエリザベスステークス・チャンピオンステークス・ジエベレスト・ジャックルマロワ賞・ムーランドロンシャン賞は115以上、G2・G3は100以上）。手動・指定・遠征目標には適用されません。3歳馬は春（1〜6月）、遠征対象リストの海外重賞と香港の重賞に自動では出ません（宝塚記念と同じ扱い。手動・指定は可）。検疫週の確保などは手動遠征と同一です。3歳馬はクラシック期（春はダービーまで、秋は菊花賞まで）遠征が後回しになります。<br>遠征凍結：海外の着順でポイントが付きます（10着以下+2点／6〜9着+1点／4〜5着−1点／3着以内−2点、下限0）。ライン（既定4点）に達した馬は自動遠征が凍結されます。ポイントは海外の着順だけで動き、国内で勝っても戻りません。凍結中も国内の出走は通常どおりで、海外に出す場合は手動で登録してください（好走すれば減点されます）。ラインは一括設定で変更できます。");
   h += sec("🤖 自動出走とローテーション",
-    "自動出走をONにした馬は、適性・クラス・体調を見て毎週自動でレースに登録されます（年間6戦ペース目標・上限7戦）。方針は「積極／慎重」、適性距離の±200m許容のON/OFFも選べます。海外遠征は馬ごとの遠征方針（消極的／普通／積極的／無制限、おまかせは自動判定）で自動化の範囲が変わり、既定では手動のみです。<br>ローテーションは「どのレースに出すか」の指定です。指定した馬は指定レースにだけ自動登録され、毎年繰り返されます（各馬のページから設定）。指定がある馬は自動出走の対象外になりますが、手動登録はいつでも可能で、指定以外のレースにも出走できます。<br>指定には「1回限り」も選べます（直近の開催1回だけで、終わると自動で外れます）。<br>重賞を勝つと、翌年の同じレース・三冠の残りの脚・トライアルの本番などに「優先候補」が付きます。候補は固定の指定ではなく、開催週にその時の適性（調教で伸びた分も含みます）・レベル・間隔・疲労で改めて判断され、自動出走の中で優先されます。週を過ぎると消えます。トライアル（弥生賞→皐月賞、青葉賞→日本ダービー、ヒヤシンスS→UAEダービーなど）を勝つと本番の優先候補が付きます。海外の本番は適性内に加えて通算賞金1億円以上の馬だけが対象ですが、サウジダービーとUAEダービーは OP・リステッド・Jpn重賞の勝ちで候補が付きます。<br>G1については、残っている適性内のG1全部のぶんの出走枠を確保するように前哨戦を間引きます（G1自身は枠の確保では止まらず、年間上限だけが効きます）。馬場については、重賞は ○ の馬場のレースだけが自動の対象です（−の馬場の重賞は構想に入りません）。重賞を勝ったことのある馬場がある馬は、その馬場の重賞が候補にある週はそちらを優先します（両馬場で勝っていれば縛りません）。条件戦では ○ の馬場を優先しつつ、− の馬場も代替として使います。また、前走と違う馬場のレースは少し後回しになるので、芝・ダートを行き来するローテにはなりにくくなっています。<br>方針の違い：<br>・積極：世代限定重賞にも挑戦します（世代G1は実績のある馬だけ）<br>・慎重：重賞にはOPクラスになるまで出ません<br>適性±200を「許容する」と、適性距離の前後200mまでのレースも候補になります（適性下限の長い馬が2歳でデビューするために必要です）。<br>未出走馬は新馬戦を優先して選びます。デビューできる時期は成長型でずれます（早い馬は6月、晩成は12月〜3歳の年明け。各馬のページに表示）。自動の登録は通常の登録と同じで、出走登録タブから取り消せます。<br>特性「故障しやすい」の馬は故障率が通常の約2倍です。一括設定の「故障リスク高の馬（自動出走）」を「間隔を広げる」にすると、一般レースは最低中8週・年間目標4戦になります（障害のみ自動出走の馬も間隔+4週）。重賞の下限（中2週）は変わりません。");
+    "自動出走をONにした馬は、適性・クラス・体調を見て毎週自動でレースに登録されます（年間6戦ペース目標・上限7戦）。方針は「積極／慎重」、適性距離の許容（しない／±200m／±400m）も選べます。海外遠征は馬ごとの遠征方針（消極的／普通／積極的／無制限、おまかせは自動判定）で自動化の範囲が変わり、既定では手動のみです。<br>ローテーションは「どのレースに出すか」の指定です。指定した馬は指定レースにだけ自動登録され、毎年繰り返されます（各馬のページから設定）。指定がある馬は自動出走の対象外になりますが、手動登録はいつでも可能で、指定以外のレースにも出走できます。<br>指定には「1回限り」も選べます（直近の開催1回だけで、終わると自動で外れます）。<br>重賞を勝つと、翌年の同じレース・三冠の残りの脚・トライアルの本番などに「優先候補」が付きます。候補は固定の指定ではなく、開催週にその時の適性（調教で伸びた分も含みます）・レベル・間隔・疲労で改めて判断され、自動出走の中で優先されます。週を過ぎると消えます。トライアル（弥生賞→皐月賞、青葉賞→日本ダービー、ヒヤシンスS→UAEダービーなど）を勝つと本番の優先候補が付きます。海外の本番は適性内に加えて通算賞金1億円以上の馬だけが対象ですが、サウジダービーとUAEダービーは OP・リステッド・Jpn重賞の勝ちで候補が付きます。<br>G1については、残っている適性内のG1全部のぶんの出走枠を確保するように前哨戦を間引きます（G1自身は枠の確保では止まらず、年間上限だけが効きます）。馬場については、重賞は ○ の馬場のレースだけが自動の対象です（−の馬場の重賞は構想に入りません）。重賞を勝ったことのある馬場がある馬は、その馬場の重賞が候補にある週はそちらを優先します（両馬場で勝っていれば縛りません）。条件戦では ○ の馬場を優先しつつ、− の馬場も代替として使います。また、前走と違う馬場のレースは少し後回しになるので、芝・ダートを行き来するローテにはなりにくくなっています。<br>方針の違い：<br>・積極：世代限定重賞にも挑戦します（世代G1は実績のある馬だけ）<br>・慎重：重賞にはOPクラスになるまで出ません<br>距離許容を±200m／±400mにすると、適性距離の前後200m／400mまでのレースも候補になります（適性下限の長い馬が2歳でデビューするために必要です）。既定は±200mで、馬ごと・全体の既定で「しない／±200m／±400m」から選べます。<br>未出走馬は新馬戦を優先して選びます。デビューできる時期は成長型でずれます（早い馬は6月、晩成は12月〜3歳の年明け。各馬のページに表示）。自動の登録は通常の登録と同じで、出走登録タブから取り消せます。<br>特性「故障しやすい」の馬は故障率が通常の約2倍です。一括設定の「故障リスク高の馬（自動出走）」を「間隔を広げる」にすると、一般レースは最低中8週・年間目標4戦になります（障害のみ自動出走の馬も間隔+4週）。重賞の下限（中2週）は変わりません。");
   h += sec("💕 繁殖と配合",
     "種付けは2〜6月だけ。繁殖牝馬は4〜16歳が対象で、受胎率は9歳まで85%、その後下がって16歳で45%。14歳から出産のリスクが上がり、17歳で繁殖を引退します（死亡はありません）。子は年始に生まれます。<br>配合では相性（系統の特性の重なりなど）が産駒に影響します。種牡馬は世代交代していき（引退年齢は個体ごとに決まっていて、産駒が活躍すると延長されます）、引退した分は架空の新種牡馬が補充されます。<br><b>インブリード</b>：父母に共通の祖先がいると、その近さ（○×○）で危険度が付きます。ちゃんと走れる限界は <b>3×3</b> で、3×3でも故障リスクは少し上がります。それより近い配合は受胎率が下がり、故障リスクも大きく上がります（1×2は危険度・極高）。素質「タフガイ」の仔は故障リスクが1段軽くなり、3×2までなら走れます。配合画面の候補一覧と馬のページに危険度が表示されます。共通の祖先が2頭重なる配合（全兄妹など）は1段重く扱います。近い配合は自動種付けでの評価も下がり、選ばれにくくなります。なお、同じ祖先が3代目と4代目にいる配合（3×4／4×3）は「奇跡の血量」（血量18.75%）と呼ばれ、ペナルティなしで産駒の能力の中心が少し上がります。馬のページの血統には、危険度に関係なくすべてのクロスと血量が表示されます。近交の仔はパラメータの振れ幅も少し大きくなります。<br><b>継承性</b>：種牡馬には A〜C の「継承性」があり、産駒の能力の振れ幅を決めます。A は振れ幅が小さく、仔が父母の中心の近くに固まります。C は振れ幅が大きく、中心から大きく外れた大物も凡馬も出ます（中央に寄る性質自体は変わりません）。想定外の名馬は、幅の広い種牡馬の仔から生まれてきます。継承性は種牡馬の一覧と詳細で見られます。自家製種牡馬の継承性は、種牡馬入りのときに父の段階を中心とした抽選で決まります。メルトスイートだけは例外で、継承性は G——最もバラバラに振れます。<br>継承性は距離と馬場にも効きます。継承性が高いほど産駒の適性は父母の適性の範囲に収まり、低いほどズレます。ただし、どの種牡馬からも低い確率で「外の山」——父母の適性から大きく外れた産駒が生まれます。A の種牡馬からでも、1600m中心の配合から 2500m がベストの仔が生まれることがあります。G は段違いで、適性が大きく外れる産駒がかなりの割合で生まれます。");
   h += sec("🌳 系統と牝系",
@@ -9184,7 +9197,7 @@ function viewManual(){
     + "・<b>継承</b>：体質・回復系（放牧・故障しやすい・疲労の抜け・状態の波・季節・左右回り）は、親が持っていると子に表れやすくなります。運び・メンタル系（休み明け・使い詰め・大舞台・ブレ・ゲート）は継承しません。<br>"
     + "・<b>故障リスク高の馬と自動出走</b>：一括設定で「間隔を広げる」を選ぶと（初期設定）、自動出走では一般レースの間隔が最低中8週・年間目標4戦になります。馬ごとの設定表でも ⚠故障リスク高 と表示されます。");
   h += sec("💾 セーブとデータ",
-    "セーブはブラウザに自動保存されます（v4.0から保存先は IndexedDB という大容量の保存領域で、上限は端末の空き容量ベースです）。<br>現在の保存先：" + storageBackendLabel() + "／現在のセーブサイズ：" + saveSizeText() + "<br>旧方式（localStorage）で遊んでいたセーブは、初回起動時に自動で引っ越します（引っ越し前のコピーは保険としてブラウザ内に残ります）。保存に失敗した時は「今週の通知」でお知らせします。まったりモードで自動で週が進む間は、保存を数秒に1回へまとめて書き出します（手動操作の時の保存はその場で書き出します）。「その他」メニューの書き出し／読み込みでJSONファイルとして保存・復元もできます。ブラウザのサイトデータを消すとセーブも消えるため、大事な牧場は時々書き出して手元に残すのがおすすめです。頭数上限（繁殖牝馬・デビュー馬）は「その他」メニューでいつでも変更できます。");
+    "セーブはブラウザに自動保存されます。<br>現在の保存先：" + storageBackendLabel() + "／現在のセーブサイズ：" + saveSizeText() + "<br>保存に失敗した時は「今週の通知」でお知らせします。まったりモードで自動で週が進む間は、保存を数秒に1回へまとめて書き出します（手動操作の時の保存はその場で書き出します）。「その他」メニューの書き出し／読み込みでJSONファイルとして保存・復元もできます。ブラウザのサイトデータを消すとセーブも消えるため、大事な牧場は時々書き出して手元に残すのがおすすめです。頭数上限（繁殖牝馬・デビュー馬）は「その他」メニューでいつでも変更できます。");
   return h;
 }
 function viewDen(){
@@ -10898,11 +10911,10 @@ function openHorse(id){
       + "<option value=''"+(h.autoPolicy==null?" selected":"")+">既定（"+autoDefPolicy()+"）</option>"
       + ["積極","慎重"].map(p=>"<option value='"+p+"'"+(h.autoPolicy===p?" selected":"")+">"+p+"</option>").join("")
       + "</select>"
-      + "<label>適性±200：</label><select id='autoRangePlusSel'>"
-      + "<option value=''"+(h.autoRangePlus==null?" selected":"")+">既定（"+(autoDefRangePlus()?"許容する":"適性内のみ")+"）</option>"
-      + "<option value='on'"+(h.autoRangePlus===true?" selected":"")+">許容する</option>"
-      + "<option value='off'"+(h.autoRangePlus===false?" selected":"")+">適性内のみ</option>"
-      + "</select><span class='sub'></select><span class='sub'>ONの馬は毎週自動でレースに登録されます（年間6戦ペース目標・上限7戦、重賞優先、国内のみ）。方針「積極」は世代重賞にも挑戦（世代G1は実績のある馬だけ）、「慎重」はOPになるまで条件戦のみ。適性±200「許容する」は適性距離の前後200mまで候補に入ります</span></div>";
+      + "<label>距離許容：</label><select id='autoRangePlusSel'>"
+      + "<option value=''"+(autoRangeTolExplicit(h)==null?" selected":"")+">既定（"+autoRangeTolLabel(autoDefRangeTol())+"）</option>"
+      + [0, 200, 400].map(t=>"<option value='"+t+"'"+(autoRangeTolExplicit(h)===t?" selected":"")+">"+autoRangeTolLabel(t)+"</option>").join("")
+      + "</select><span class='sub'></select><span class='sub'>ONの馬は毎週自動でレースに登録されます（年間6戦ペース目標・上限7戦、重賞優先、国内のみ）。方針「積極」は世代重賞にも挑戦（世代G1は実績のある馬だけ）、「慎重」はOPになるまで条件戦のみ。距離許容は、適性距離の前後その分（±200m／±400m）まで候補に入ります。「しない」は適性内のみです</span></div>";
     /* 遠征方針（項目260）：馬ごとの設定。おまかせ＝自動導出（牧場設定が天井）。設定すると天井を超えて通る */
     actions += "<div class='flex' style='margin:6px 0;'><label>遠征方針：</label><select id='expPolicySel'>"
       + "<option value=''" + (h.expPolicy==null ? " selected" : "") + ">おまかせ（現在：" + (effectiveExpTier(h) || "行かない") + "）</option>"
@@ -11026,7 +11038,7 @@ function openHorse(id){
   const aps = $("#autoPolicySel"); if(aps) aps.onchange = () => { h.autoPolicy = aps.value==="" ? null : aps.value; save(); };
   const eps = $("#expPolicySel"); if(eps) eps.onchange = () => { h.expPolicy = eps.value==="" ? null : eps.value; save(); render(); }; /* 項目260 */
   const dds = $("#dedSel"); if(dds) dds.onchange = () => { h.dedicated = dds.value==="" ? null : dds.value; save(); render(); }; /* 項目299：専任地域 */
-  const arps = $("#autoRangePlusSel"); if(arps) arps.onchange = () => { h.autoRangePlus = arps.value==="" ? null : arps.value==="on"; save(); };
+  const arps = $("#autoRangePlusSel"); if(arps) arps.onchange = () => { h.autoRangePlus = arps.value==="" ? null : autoRangeTolValue(arps.value); save(); };
   const jas = $("#jumpAutoSel"); if(jas) jas.onchange = () => { h.jumpAuto = jas.value==="on"; save(); }; /* v5.1 */
   const jps = $("#jockeyPrefSel"); if(jps) jps.onchange = () => { h.jockeyPref = jps.value || null; save(); openHorse(h.id); }; /* v7.0 */
   const rab = $("#rotAddBtn"); if(rab) rab.onclick = () => { const sel = $("#rotAddSel"); const k = sel ? sel.value : ""; if(k && !(h.rotation || []).includes(k) && !(h.rotCand || []).some(c => c.key === k)){ h.rotation = h.rotation || []; h.rotation.push(k); const onceChk = $("#rotOnceChk"); const once = !!(onceChk && onceChk.checked); if(once) markRotOnce(h, k, false); const r = rotationRaceOf(k); if(r) topic("🎯 " + h.name + " のローテーションに " + r.name + " を指定しました" + (once ? "（1回限り）" : "")); save(); openHorse(h.id); } };
@@ -11198,6 +11210,6 @@ $("#importFile").onchange = (ev) => {
 $("#horseModal").onclick = e => { if(e.target.id==="horseModal") e.target.style.display="none"; };
 boot();
 </script>
-<footer>競馬シミュレーター（趣味） v3.2</footer>
+<footer>競馬シミュレーター（趣味） v3.3</footer>
 </body>
 </html>
