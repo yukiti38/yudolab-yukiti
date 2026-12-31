@@ -9107,8 +9107,14 @@ function crossIdentityOf(name){
   try {
     if(typeof horseIdx === "function"){
       const person = horseIdx().person;
-      const rec = person.get(raw) || person.get(canon);
+      /* 表記違い（Sunday Silence等）は正規名側の記録で引く。別名側に同名の
+         別記録があっても、同じ祖先の出現が別キーに割れて表示・血量から
+         落ちないようにする */
+      const rec = person.get(canon);
       if(rec && rec.id != null && rec.id !== "") return "id:" + rec.id;
+      if(raw !== canon) return "name:" + canon;
+      const rawRec = person.get(raw);
+      if(rawRec && rawRec.id != null && rawRec.id !== "") return "id:" + rawRec.id;
     }
   } catch(e){}
   return "name:" + canon;
@@ -9269,14 +9275,27 @@ function inbredScoreAdj(m, st){ return crossUniOf(st.name,m.name).sel; }
 function inbredConcMul(m, st){ return crossUniOf(st.name,m.name).conc; }
 function inbredRowHtml(h){ if(!h||!h.sire||!h.dam) return ""; const cu=crossUniOf(h.sire,h.dam); if(!cu.W) return ""; return "<dt>クロス</dt><dd>区分：" + cu.label + (h.talent==="tireless" ? " <span class='sub'>タフガイのため故障リスクは1段軽減</span>" : "") + "</dd>"; }
 
-function inbredCrossAll(stName, mareName){ /* 共通祖先のクロス（近い順）。
+function damOccForDisplay(h, mareName){ /* 母側の出現：名前で辿れる経路を正とし、辿れない経路は
+   馬の母方レコード（母父・母母・母母父…）で補う。血統表に出ている祖先が
+   クロス表示・血量から落ちないようにする */
+  const byRoute = {};
+  for(const o of crossOccFromName(mareName)) byRoute[o.route || ""] = o;
+  if(h && h.dam === mareName){
+    for(const o of crossOccFromDamRecord(h)){
+      const r = o.route || "";
+      if(!byRoute[r]) byRoute[r] = o;
+    }
+  }
+  return Object.values(byRoute);
+}
+function inbredCrossAll(stName, mareName, h){ /* 共通祖先のクロス（近い順）。
    区分計算に使う組は派生経路を除いた pairs のまま。ただし表示の世代と
    血量は、その祖先の出現すべてで数える。近い共通祖先の内側にある出現も
    血としては入っているため、組として除いても出現としては落とさない
    （例：サンデーサイレンス4×4の内側のHaloと、別経路のHaloがあれば
    Halo 5×5×5・血量9.375%と出し、区分では別経路の組だけを数える） */
   if(!stName || !mareName) return [];
-  const aOcc = crossOccFromName(stName), bOcc = crossOccFromName(mareName);
+  const aOcc = crossOccFromName(stName), bOcc = damOccForDisplay(h, mareName);
   const pairs = keptCrossPairs(aOcc, bOcc);
   const byKey = {};
   for(const p of pairs){
@@ -9298,6 +9317,7 @@ function inbredCrossAll(stName, mareName){ /* 共通祖先のクロス（近い�
     e.aOcc.sort((x,y)=>x.gen-y.gen);
     e.bOcc.sort((x,y)=>x.gen-y.gen);
     const occGens = e.aOcc.map(o=>o.gen).concat(e.bOcc.map(o=>o.gen));
+    if(occGens.length > 2) occGens.sort((x,y)=>x-y); /* 3つ以上は世代の小さい順（例：4×5×5） */
     let pct = 0;
     for(const o of e.aOcc) pct += Math.pow(0.5, o.gen) * 100;
     for(const o of e.bOcc) pct += Math.pow(0.5, o.gen) * 100;
@@ -9322,17 +9342,17 @@ function miracleCrossFromPairs(pairs, cu, occCounts){
   return null;
 }
 const _miracleCrossCache = new Map();
-function miracleCrossOf(stName, mareName){
+function miracleCrossOf(stName, mareName, h){
   if(!stName || !mareName) return null;
   const ck = stName + "|" + mareName + "|" + _pedVer;
-  if(_miracleCrossCache.has(ck)) return _miracleCrossCache.get(ck);
-  const aOcc = crossOccFromName(stName), bOcc = crossOccFromName(mareName);
+  if(!h && _miracleCrossCache.has(ck)) return _miracleCrossCache.get(ck);
+  const aOcc = crossOccFromName(stName), bOcc = damOccForDisplay(h, mareName);
   const pairs = keptCrossPairs(aOcc, bOcc);
   const occCounts = {};
   for(const o of aOcc) occCounts[o.key] = (occCounts[o.key] || 0) + 1;
   for(const o of bOcc) occCounts[o.key] = (occCounts[o.key] || 0) + 1;
   const r = miracleCrossFromPairs(pairs, crossUniFromPairs(pairs), occCounts);
-  _miracleCrossCache.set(ck, r);
+  if(!h) _miracleCrossCache.set(ck, r);
   return r;
 }
 /* 父内・母内インブリード（表示のみ）：片側の中で重なる祖先を出す。
@@ -9386,7 +9406,7 @@ function withinInbredList(occs){
 function withinInbredHtml(h){
   const lines = [];
   const sides = [["父内", h && h.sire ? crossOccFromName(h.sire) : []],
-                 ["母内", h && h.dam ? crossOccFromName(h.dam) : []]];
+                 ["母内", h && h.dam ? damOccForDisplay(h, h.dam) : []]];
   for(const [label, occs] of sides){
     const list = withinInbredList(occs);
     if(!list.length) continue;
@@ -9401,9 +9421,9 @@ function inbredPedigreeHtml(h){ /* 馬詳細の血統に、危険度に関係な
   if(!h || (!h.sire && !h.dam)) return "";
   let html = "";
   if(h.sire && h.dam){
-    const list = inbredCrossAll(h.sire, h.dam);
+    const list = inbredCrossAll(h.sire, h.dam, h);
     if(list.length){
-      const mir = miracleCrossOf(h.sire, h.dam);
+      const mir = miracleCrossOf(h.sire, h.dam, h);
       const items = list.slice(0, 4).map(c => {
         const miracle = !!mir && mir.key === c.key;
         return c.name + " " + (c.occGens ? c.occGens.join("×") : c.pairs.map(pr => pr[0] + "×" + pr[1]).join("・")) + "（血量" + (Math.round(c.pct * 1000) / 1000) + "%）" + (miracle ? " <span class='ok'>✨奇跡の血量</span>" : "");
