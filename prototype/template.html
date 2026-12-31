@@ -9138,18 +9138,17 @@ function crossOccFromDamRecord(h){
   /* 母側はレコードの母方欄を正とし、母父・母母父など種牡馬の節だけ
      その馬の父母へ広げる（血統表の辿り方と同じ） */
   const out = [];
-  const explicit = {};
-  if(h.dam) explicit[h.dam] = [h.bms, h.grandam];
-  if(h.grandam) explicit[h.grandam] = [h.gbms, h.ggdam];
-  if(h.ggdam) explicit[h.ggdam] = [h.ggbms, h.gggdam];
-  if(h.gggdam) explicit[h.gggdam] = [h.gggbms, h.ggggdam];
+  /* 母系の節は名前ではなく経路（母=d、母母=dd…）で引く。同じ馬が母系に
+     複数回出ても上書きされず、別経路の同名馬が母系の父母を拾うこともない */
+  const explicit = { "": [h.bms, h.grandam], "d": [h.gbms, h.ggdam],
+    "dd": [h.ggbms, h.gggdam], "ddd": [h.gggbms, h.ggggdam] };
   const walk = (name, gen, path, route) => {
     if(gen > 5) return;
     const occ = crossOccurrence(name, gen, path, route);
     if(!occ) return;
     out.push(occ);
     if(gen >= 5) return;
-    const kids = explicit[name];
+    const kids = explicit[route];
     if(kids){ walk(kids[0], gen + 1, occ.path, route + "s"); walk(kids[1], gen + 1, occ.path, route + "d"); return; }
     const rec = personRec(name);
     if(!rec) return;
@@ -9270,34 +9269,52 @@ function inbredScoreAdj(m, st){ return crossUniOf(st.name,m.name).sel; }
 function inbredConcMul(m, st){ return crossUniOf(st.name,m.name).conc; }
 function inbredRowHtml(h){ if(!h||!h.sire||!h.dam) return ""; const cu=crossUniOf(h.sire,h.dam); if(!cu.W) return ""; return "<dt>クロス</dt><dd>区分：" + cu.label + (h.talent==="tireless" ? " <span class='sub'>タフガイのため故障リスクは1段軽減</span>" : "") + "</dd>"; }
 
-function inbredCrossAll(stName, mareName){ /* 共通祖先のクロス（近い順）。派生経路は表示・血量とも除く */
+function inbredCrossAll(stName, mareName){ /* 共通祖先のクロス（近い順）。
+   区分計算に使う組は派生経路を除いた pairs のまま。ただし表示の世代と
+   血量は、その祖先の出現すべてで数える。近い共通祖先の内側にある出現も
+   血としては入っているため、組として除いても出現としては落とさない
+   （例：サンデーサイレンス4×4の内側のHaloと、別経路のHaloがあれば
+   Halo 5×5×5・血量9.375%と出し、区分では別経路の組だけを数える） */
   if(!stName || !mareName) return [];
-  const pairs = keptCrossPairs(crossOccFromName(stName), crossOccFromName(mareName));
+  const aOcc = crossOccFromName(stName), bOcc = crossOccFromName(mareName);
+  const pairs = keptCrossPairs(aOcc, bOcc);
   const byKey = {};
   for(const p of pairs){
-    const e = byKey[p.key] || (byKey[p.key] = { name: p.name, key: p.key, pairs: [], aPaths: {}, bPaths: {} });
+    const e = byKey[p.key] || (byKey[p.key] = { name: p.name, key: p.key, pairs: [], aOcc: [], bOcc: [], seen: {} });
     e.pairs.push([p.a, p.b]);
-    e.aPaths[p.pa + "|" + JSON.stringify(p.sPath)] = p.a;
-    e.bPaths[p.pb + "|" + JSON.stringify(p.dPath)] = p.b;
   }
+  const addOcc = (side, o) => {
+    const e = byKey[o.key];
+    if(!e) return;
+    const id = side + "|" + (o.route || "") + "|" + o.gen + "|" + JSON.stringify(o.path);
+    if(e.seen[id]) return;
+    e.seen[id] = 1;
+    (side === "a" ? e.aOcc : e.bOcc).push(o);
+  };
+  for(const o of aOcc) addOcc("a", o);
+  for(const o of bOcc) addOcc("b", o);
   const out = Object.values(byKey).map(e => {
     e.pairs.sort((x,y)=>(x[0]+x[1])-(y[0]+y[1]));
+    e.aOcc.sort((x,y)=>x.gen-y.gen);
+    e.bOcc.sort((x,y)=>x.gen-y.gen);
+    const occGens = e.aOcc.map(o=>o.gen).concat(e.bOcc.map(o=>o.gen));
     let pct = 0;
-    for(const k in e.aPaths) pct += Math.pow(0.5, e.aPaths[k]) * 100;
-    for(const k in e.bPaths) pct += Math.pow(0.5, e.bPaths[k]) * 100;
+    for(const o of e.aOcc) pct += Math.pow(0.5, o.gen) * 100;
+    for(const o of e.bOcc) pct += Math.pow(0.5, o.gen) * 100;
     return { name: e.name, key: e.key, a: e.pairs[0][0], b: e.pairs[0][1], pairs: e.pairs,
-      sum: e.pairs[0][0] + e.pairs[0][1], pct };
+      occGens, sum: e.pairs[0][0] + e.pairs[0][1], pct };
   });
   out.sort((x, y) => x.sum - y.sum || y.pct - x.pct);
   return out;
 }
-function miracleCrossFromPairs(pairs, cu){
+function miracleCrossFromPairs(pairs, cu, occCounts){
   if(!cu || cu.key !== "effHigh") return null;
   const byKey = {};
   for(const p of pairs) (byKey[p.key] = byKey[p.key] || []).push(p);
   for(const key in byKey){
     const list = byKey[key];
     if(list.length !== 1) continue;
+    if(occCounts && occCounts[key] !== 2) continue; /* 出現が3つ以上あれば、派生で組を除いていても単独の3×4／4×3ではない */
     const p = list[0];
     if((p.a === 3 && p.b === 4) || (p.a === 4 && p.b === 3))
       return { name: p.name, key: p.key, pair: [p.a, p.b], pct: 18.75 };
@@ -9309,8 +9326,12 @@ function miracleCrossOf(stName, mareName){
   if(!stName || !mareName) return null;
   const ck = stName + "|" + mareName + "|" + _pedVer;
   if(_miracleCrossCache.has(ck)) return _miracleCrossCache.get(ck);
-  const pairs = keptCrossPairs(crossOccFromName(stName), crossOccFromName(mareName));
-  const r = miracleCrossFromPairs(pairs, crossUniFromPairs(pairs));
+  const aOcc = crossOccFromName(stName), bOcc = crossOccFromName(mareName);
+  const pairs = keptCrossPairs(aOcc, bOcc);
+  const occCounts = {};
+  for(const o of aOcc) occCounts[o.key] = (occCounts[o.key] || 0) + 1;
+  for(const o of bOcc) occCounts[o.key] = (occCounts[o.key] || 0) + 1;
+  const r = miracleCrossFromPairs(pairs, crossUniFromPairs(pairs), occCounts);
   _miracleCrossCache.set(ck, r);
   return r;
 }
@@ -9356,7 +9377,8 @@ function withinInbredList(occs){
     }
     if(!pairs.length) continue;
     pairs.sort((p, q) => (p[0] + p[1]) - (q[0] + q[1]) || p[0] - q[0]);
-    out.push({ name: list[0].name, key, pairs, sum: pairs[0][0] + pairs[0][1] });
+    const occGens = list.map(o => o.gen).sort((x, y) => x - y);
+    out.push({ name: list[0].name, key, pairs, occGens, sum: pairs[0][0] + pairs[0][1] });
   }
   out.sort((x, y) => x.sum - y.sum || x.name.localeCompare(y.name));
   return out;
@@ -9369,7 +9391,7 @@ function withinInbredHtml(h){
     const list = withinInbredList(occs);
     if(!list.length) continue;
     const items = list.slice(0, 4).map(c =>
-      c.name + " " + c.pairs.map(pr => pr[0] + "×" + pr[1]).join("・"));
+      c.name + " " + (c.occGens ? c.occGens.join("×") : c.pairs.map(pr => pr[0] + "×" + pr[1]).join("・")));
     lines.push("<div class='sub' style='margin-top:4px;'>" + label + "：" + items.join("／")
       + (list.length > 4 ? " ほか" : "") + "</div>");
   }
@@ -9384,7 +9406,7 @@ function inbredPedigreeHtml(h){ /* 馬詳細の血統に、危険度に関係な
       const mir = miracleCrossOf(h.sire, h.dam);
       const items = list.slice(0, 4).map(c => {
         const miracle = !!mir && mir.key === c.key;
-        return c.name + " " + c.pairs.map(pr => pr[0] + "×" + pr[1]).join("・") + "（血量" + (Math.round(c.pct * 100) / 100) + "%）" + (miracle ? " <span class='ok'>✨奇跡の血量</span>" : "");
+        return c.name + " " + (c.occGens ? c.occGens.join("×") : c.pairs.map(pr => pr[0] + "×" + pr[1]).join("・")) + "（血量" + (Math.round(c.pct * 1000) / 1000) + "%）" + (miracle ? " <span class='ok'>✨奇跡の血量</span>" : "");
       });
       html += "<div class='sub' style='margin-top:4px;'>インブリード：" + items.join("／") + (list.length > 4 ? " ほか" : "") + "</div>";
     }
