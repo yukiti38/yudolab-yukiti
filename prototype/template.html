@@ -588,7 +588,7 @@ function farmFoalName(){
      両用＝どちらの要素にもなる（名前語彙の両用と同じ扱い）。名前は常に2要素 */
   const pos = S.kanmuriPos || "front";
   const used = new Set(S.horses.map(h=>h.name));
-  for(const h of S.rivalHorses || []) used.add(h.name); /* v2.1：他牧場の現役馬とも重複させない */
+  for(const h of (S.rivalHorses || []).concat(S.rivalMares || [], S.marePool || [], S.auctionPool || [])){ used.add(h.name); if(h.dam) used.add(h.dam); if(h.grandam) used.add(h.grandam); if(h.ggdam) used.add(h.ggdam); if(h.gggdam) used.add(h.gggdam); if(h.ggggdam) used.add(h.ggggdam); } /* v2.1：他牧場の現役馬とも重複させない */
   for(const r of S.soldHorses || []) if(soldHof(r)) used.add(r.name); /* v2.1：売却済みの殿堂馬とも重複させない */
   /* 鏡形（パルコハルスター↔ハルスターパルコ）は同じ構成として排除する：片方が使用済みなら反対向きも使わない */
   const mirrorOf = n => n.startsWith(k) ? n.slice(k.length) + k : n.endsWith(k) ? k + n.slice(0, n.length - k.length) : null;
@@ -615,12 +615,12 @@ function farmFoalName(){
 function foalName(){
   const used = new Set();
   if(typeof S !== "undefined" && S){
-    for(const h of S.horses || []) used.add(h.name);
-    for(const s of S.stallions || []) used.add(s.name); /* 種牡馬とも重複させない（血統照合が名前ベースのため、架空の母名等が種牡馬と同名だと照合が壊れる） */
+    for(const h of S.horses || []){ used.add(h.name); if(h.dam) used.add(h.dam); if(h.grandam) used.add(h.grandam); if(h.ggdam) used.add(h.ggdam); if(h.gggdam) used.add(h.gggdam); if(h.ggggdam) used.add(h.ggggdam); }
+    for(const s of S.stallions || []){ used.add(s.name); if(s.dam) used.add(s.dam); if(s.grandam) used.add(s.grandam); if(s.ggdam) used.add(s.ggdam); if(s.gggdam) used.add(s.gggdam); if(s.ggggdam) used.add(s.ggggdam); } /* 種牡馬とも重複させない（血統照合が名前ベースのため、架空の母名等が種牡馬と同名だと照合が壊れる） */
     for(const h of S.candidates || []) used.add(h.name);
     for(const h of S.salePool || []) used.add(h.name);
     for(const h of S.giftQueue || []) used.add(h.name);
-    for(const h of S.rivalHorses || []) used.add(h.name); /* v2.1：他牧場の現役馬とも重複させない（オーナー決定 2026-12-09） */
+    for(const h of (S.rivalHorses || []).concat(S.rivalMares || [], S.marePool || [], S.auctionPool || [])){ used.add(h.name); if(h.dam) used.add(h.dam); if(h.grandam) used.add(h.grandam); if(h.ggdam) used.add(h.ggdam); if(h.gggdam) used.add(h.gggdam); if(h.ggggdam) used.add(h.ggggdam); } /* v2.1：他牧場の現役馬とも重複させない（オーナー決定 2026-12-09） */
     for(const r of S.soldHorses || []) if(soldHof(r)) used.add(r.name); /* v2.1：売却済みの殿堂馬とも重複させない */
   }
   for(let i=0;i<60;i++){ const f = pick(FOAL_FRONTS), b = pick(FOAL_BACKS); if(!namePairValid(f, b)) continue; const n = f+b; if(n.length <= 9 && !used.has(n)) return n; }
@@ -633,6 +633,76 @@ function foalName(){
 function newHorse(o){
   return Object.assign({ id: Math.random().toString(36).slice(2,10), wins:0, earnings:0, results:[], fatigue:0,
     condition:80, policy:"slope", pregnant:null, /* v8.2：旧 "train" は v8.0 のメニューに無い値で、新規馬が調教されないバグだった */ entries:{}, lastRaceAbs:-9, retired:false, autoEntry:false, autoRot:null, autoPolicy:null, autoRangePlus:null, rotation:[], rotMemo:{}, rotationOnce:[], rotAutoOnce:[], rotOnceAbs:{}, rotCand:[], expPolicy:null, dedicated:null } /* expPolicy：項目260の馬別遠征方針。dedicated：項目299の専任地域（null＝なし） */, o);
+}
+
+/* 母方血統の前提（2026-12-30決定・2026-12-31実装）：母・母父・母母・母母父・母母母・母母母父まで
+   全ての馬レコードに保存する。母母母は架空名、母母母父はその世代に合う種牡馬。
+   生成・継承・移行の各経路はこの2関数を通し、経路ごとの付け忘れを作らない */
+let _pedVer = 0;
+function eraAncestorName(year, fallback){
+  const pool = [];
+  if(typeof S !== "undefined" && S && S.stallions) for(const st of S.stallions) if(stallionStandingInYear(st, year)) pool.push(st);
+  try { for(const s of extraSiresForBms(year)) pool.push(s); } catch(e){}
+  if(pool.length) return pick(pool).name;
+  const all = ((typeof S !== "undefined" && S && S.stallions) || []).concat((typeof DATA !== "undefined" && DATA.stallions) || [])
+    .filter(st => st && st.name && st.birthYear != null).sort((a, b) => a.birthYear - b.birthYear);
+  if(all.length) return pick(all.slice(0, Math.min(20, all.length))).name; /* ロスター以前の世代は最古層から引く */
+  return fallback || null;
+}
+function fillDamLine(x){
+  if(!x) return x;
+  const by = x.birthYear != null ? x.birthYear : (typeof S !== "undefined" && S ? S.year : 2026);
+  const taken = new Set([x.name, x.sire, x.dam, x.bms, x.grandam, x.gbms, x.ggdam, x.ggbms, x.gggdam, x.gggbms, x.ggggdam].filter(Boolean));
+  const fresh = () => { let n = foalName(), g = 0; while(taken.has(n) && g++ < 80) n = foalName(); taken.add(n); return n; };
+  let changed = false;
+  /* 生成側も濃いクロス（直系・重度）を避ける：母父・母母父などを引くとき、
+     既に決まっている父・母方との共通祖先を見て引き直す（最大24回） */
+  const drawSire = (year, fallback, field) => {
+    if(!(x.sire && x.dam)) return eraAncestorName(year, fallback);
+    const evaluate = cand => { const tmp = Object.assign({}, x); tmp[field] = cand; return recordCrossOf(tmp); };
+    let best = null, bestCross = null;
+    /* 候補が尽きたら参照年を4年ずつ最大16年ずらして引き直し、それでも
+       濃い区分しか無ければ引いた中で最も薄いものを採る */
+    for(const off of [0, 4, 8, 12, 16]){
+      const cand = pickNameAvoidingDense(() => eraAncestorName(year + off, fallback), evaluate);
+      if(cand == null) continue;
+      const c = evaluate(cand);
+      if(!isDenseCross(c)) return cand;
+      if(!bestCross || c.W < bestCross.W){ best = cand; bestCross = c; }
+    }
+    return best;
+  };
+  if(!x.dam){ x.dam = fresh(); changed = true; }
+  if(!x.bms){ x.bms = drawSire(by - 8, x.sire, "bms"); changed = true; }
+  if(!x.grandam){ x.grandam = fresh(); changed = true; }
+  if(!x.gbms){ x.gbms = drawSire(by - 16, x.bms, "gbms"); changed = true; }
+  if(!x.ggdam){ x.ggdam = fresh(); changed = true; }
+  if(!x.ggbms){ x.ggbms = drawSire(by - 24, x.gbms, "ggbms"); changed = true; }
+  if(!x.gggdam){ x.gggdam = fresh(); changed = true; }
+  if(!x.gggbms){ x.gggbms = drawSire(by - 32, x.ggbms, "gggbms"); changed = true; }
+  if(!x.ggggdam){ x.ggggdam = fresh(); changed = true; }
+  if(changed) _pedVer++;
+  return x;
+}
+/* 母レコードから仔へ母方を1世代ずらして引き継ぐ（母の母母＝仔の母母母、母の母母父＝仔の母母母父） */
+function inheritDamLine(child, damRec){
+  if(!child) return child;
+  if(damRec){
+    if(damRec.sire) child.bms = damRec.sire;
+    if(damRec.dam) child.grandam = damRec.dam;
+    if(damRec.bms) child.gbms = damRec.bms;
+    if(damRec.grandam) child.ggdam = damRec.grandam;
+    if(damRec.gbms) child.ggbms = damRec.gbms;
+    if(damRec.ggdam) child.gggdam = damRec.ggdam;
+    if(damRec.ggbms) child.gggbms = damRec.ggbms;
+    if(damRec.gggdam) child.ggggdam = damRec.gggdam;
+  }
+  return fillDamLine(child);
+}
+function damLineFields(x){
+  if(!x) return { bms:null, grandam:null, gbms:null, ggdam:null, ggbms:null, gggdam:null, gggbms:null, ggggdam:null };
+  fillDamLine(x);
+  return { bms: x.bms || null, grandam: x.grandam || null, gbms: x.gbms || null, ggdam: x.ggdam || null, ggbms: x.ggbms || null, gggdam: x.gggdam || null, gggbms: x.gggbms || null, ggggdam: x.ggggdam || null };
 }
 function absWeek(){ return absOf(S.year, S.month, S.week); }
 /* 登録キー（v3.7.1）：馬場・距離まで含める。同名・同場・同グレードでも馬場や距離が違う
@@ -1732,12 +1802,15 @@ function recordSale(h, price){
   /* v8.6（オーナー指示）：売却しても引退時の成績は残し、殿堂条件を満たせば殿堂に載せる。
      そのための実績フィールド（G1級勝ち数・ダービー・レジェンド・三冠・任意殿堂・代表勝ち鞍・現役期間）を刻む */
   const yrs = (h.results || []).map(r => parseInt(r.when, 10)).filter(y => !isNaN(y));
-  S.soldHorses.push({ id:h.id, name:h.name, sex:h.sex, birthYear:h.birthYear, sire:h.sire, dam:h.dam, damId:h.damId || null, opYear:opEntryYear(h),
+  S.soldHorses.push({ id:h.id, name:h.name, sex:h.sex, birthYear:h.birthYear, sire:h.sire, dam:h.dam, damId:h.damId || null, ...damLineFields(h), opYear:opEntryYear(h),
     starts:(h.results?h.results.length:0)+(h.preStarts||0), wins:h.wins||0, earnings:h.earnings||0,
     year:S.year, price:price, wasBroodmare:h.status==="broodmare", origin:h.origin||null,
     rank: h.status==="broodmare" ? mareRankOf(h) : null,
     g1Wins: g1WinCount(h), gradedWins: gradedWinCount(h), winGrades: gradeWinCountsOfResults(h.results), derbyWin: hasDerbyWin(h), legend: !!h.hofLegend, crownWin: !!h.crownWin, hofManual: !!h.hofManual,
-    repWin: repWinOf(h), y1: yrs.length ? Math.min(...yrs) : null, y2: yrs.length ? Math.max(...yrs) : null });
+    repWin: repWinOf(h), y1: yrs.length ? Math.min(...yrs) : null, y2: yrs.length ? Math.max(...yrs) : null,
+    coat: h.coat || null, surface: h.surface || null, surfT: bornSurfMarkOf(h, "芝"), surfD: bornSurfMarkOf(h, "ダート"), distMin: h.distMin != null ? h.distMin : null, distMax: bornDistMaxOf(h), growth: h.growth || null, gtype: h.gtype || null,
+    peakRating: h.peakRating != null ? h.peakRating : (h.rating != null ? h.rating : null), spd: h.spd != null ? h.spd : null, sta: h.sta != null ? h.sta : null, gut: h.gut != null ? h.gut : null, pow: h.pow != null ? h.pow : null,
+    firstGraded: !!h.firstGraded, firstG1: !!h.firstG1, matureWeight: h.matureWeight != null ? h.matureWeight : null });
 }
 /* 売却済みでも殿堂条件を満たすか（旧い売却記録は賞金の条件だけで判定する） */
 function soldHof(s){ return !!s && ((s.earnings || 0) >= 150000 || (s.g1Wins || 0) >= 5 || !!s.derbyWin || !!s.legend || !!s.crownWin || !!s.hofManual); } /* 項目302：売却済みスナップショットの殿堂判定も15億に統一。三冠・任意殿堂も本体判定（isHof）と揃える */
@@ -1773,10 +1846,10 @@ function makeMare(sts, rankHint){
   const ranks = ["S","A","B","C"];
   let rank = rankHint;
   if(!rank){ let ri = ranks.indexOf(sire.fee_tier); const r = Math.random(); if(r<0.22 && ri>0) ri--; else if(r>0.78 && ri<3) ri++; rank = ranks[clamp(ri,0,3)]; }
-  const m = newHorse({ name:foalName(), sex:"牝", birthYear:mareBy, sire:sire.name, dam:foalName(), bms:pick(ancestorPoolPlus(sts, mareBy - 8)).name,
+  const m = newHorse({ name:foalName(), sex:"牝", birthYear:mareBy, sire:sire.name, dam:foalName(), bms:null,
     status:"broodmare", surface:sire.surface, distMin:sire.dist[0], distMax:sire.dist[1], growth:sire.growth, gtype:familyVariant(sire.growth), ability:70 });
   /* 母母・母母父まで用意して、産駒の血統表の母方が奥まで埋まるようにする（v0.43） */
-  m.grandam = foalName(); m.gbms = pick(ancestorPoolPlus(sts, mareBy - 16)).name;
+  m.grandam = foalName(); fillDamLine(m); /* 母母母・母母母父まで埋める */
   /* 遺伝値：ランクを中心に±6、距離傾向でスピード/スタミナに寄せる */
   const base = TIER_BASE[rank] || 74;
   const mid = (sire.dist[0]+sire.dist[1])/2;
@@ -1801,7 +1874,12 @@ function makeTemplateMare(t){
   const bmsName = substituteAncestor(t.bms, birthYear - 8, t.group) || t.bms;
   const m = newHorse({ name:t.name, sex:"牝", birthYear:birthYear, sire:sireName, dam:t.dam, bms:bmsName,
     status:"broodmare", surface:t.surface, distMin:t.dist[0], distMax:t.dist[1], growth:t.growth, gtype:familyVariant(t.growth), ability:70 });
-  m.grandam = t.grandam; m.gbms = t.gbms;
+  m.grandam = t.grandam; m.gbms = t.gbms; m.ggdam = t.ggdam || null; m.ggbms = t.ggbms || null; fillDamLine(m); /* テンプレ牝馬も母母母・母母母父を補完する */
+  /* 時代差し替えで濃いクロスになった場合は、差し替えた側だけ引き直す（テンプレ本来の血統は変えない） */
+  if(isDenseCross(recordCrossOf(m))){
+    if(sireName !== t.sire) m.sire = pickNameAvoidingDense(() => eraAncestorName(birthYear, t.sire), cand => recordCrossOf(Object.assign({}, m, { sire: cand })));
+    if(isDenseCross(recordCrossOf(m)) && bmsName !== t.bms) m.bms = pickNameAvoidingDense(() => eraAncestorName(birthYear - 8, t.bms), cand => recordCrossOf(Object.assign({}, m, { bms: cand })));
+  }
   const base = TIER_BASE[t.rank] || 74;
   const mid = (t.dist[0]+t.dist[1])/2;
   const bias = clamp(Math.round((2000-mid)/200), -4, 4);
@@ -1819,10 +1897,12 @@ function makeTemplateMare(t){
 }
 /* 繁殖牝馬セールの年次更新（v0.43／v8.1・オーナー指示）：毎年15頭、テンプレ（血統グループ別・一度出たら二度出ない）優先、尽きたらランダム生成。
    ランクの割合は固定しない（Sだけは1〜2頭を必ず入れる）。セール牝馬は受胎済みで出現する（相手は供用中の種牡馬から抽選し、出産は翌年始） */
-function saleCoverSireName(){
+function saleCoverSireName(mare){
   const act = activeStallions();
   const pool = act.length ? act : S.stallions;
-  return pool.length ? pick(pool).name : DATA.stallions[0].name;
+  if(!pool.length) return DATA.stallions[0].name;
+  if(!mare) return pick(pool).name;
+  return pickNameAvoidingDense(() => pick(pool).name, cand => foalCrossWithSire(cand, mare));
 }
 function refreshSale(){
   S.saleYear = S.year;
@@ -1852,7 +1932,7 @@ function refreshSale(){
       pool.push(makeMare(actSts.length ? actSts : S.stallions, wantRank));
     }
   }
-  for(const m of pool) m.pregnant = { sire: saleCoverSireName(), dueYear: S.year + 1 };
+  for(const m of pool) m.pregnant = { sire: saleCoverSireName(m), dueYear: S.year + 1 };
   S.salePool = pool;
 }
 /* ================= 種牡馬の世代交代（v3.0） =================
@@ -2059,10 +2139,10 @@ function makeFictionalStallion(){
   const gt = inheritGrowth(stGtype(sire), stGtype(sire)); /* 父の内部型を継承し、15%で隣へ1段ずれる */
   const st = {
     name: fictionalStallionName(),
-    sire: sire.name, dam: foalName(), bms: bms.name, grandam: foalName(), gbms: gbms.name,
+    sire: sire.name, dam: foalName(), bms: null, grandam: foalName(), gbms: null, ggdam: foalName(), ggbms: null,
     line: [sire.sire].concat(sire.line || []).filter(x=>x), /* 父系は父の父から始める（1世代飛ばさない） */
     _ml: stallionMajorLine(sire), _br: rawBranchIdOfStallion(sire), /* 項目313・314：生成種牡馬も父の系統・分家を引き継ぐ */
-    bmsLine: [bms.name, bms.sire].concat(bms.line || []).filter(x=>x).slice(0, 3),
+    bmsLine: [],
     region, surface, dist: [d0, d1], growth: G_DISP[gt], gtype: gt, fee_tier: tier, pow: rollPowGrade(sire.pow), distFactor: distFactorByBand(d0, d1), /* v8.0 */
     weight: clamp(Math.round((sire.weight != null ? sire.weight : 490) + irnd(-20, 20)), 440, 580),
     birthYear, retireAge: rollRetireAge(), retired: false, fictional: true, studStart: year, fresh: true,
@@ -2071,6 +2151,7 @@ function makeFictionalStallion(){
     coat: randomCoat(),
     jizoku: Math.random() < 0.05 && jizokuAllowedGt(gt) /* v3.1：晩成系には持続を付けない */
   };
+  fillDamLine(st); st.bmsLine = deriveBmsLine(st); /* 母父・母母父・母母母父は濃いクロスを避けて引く */
   surfMarksFromLabel(st, st.surface === "芝ダート" ? "両刀" : st.surface, true); /* v3.9：架空種牡馬の馬場適性マーク */
   st.aff = inheritAffMarks(genAffinities({ distMin: d0, distMax: d1 }), sire.aff, null); /* 種牡馬レコードの相性（父から継承分を含む） */
   return st;
@@ -2619,6 +2700,9 @@ function normalizeLoaded(){ reduceClosedDetails(); /* 項目291：閉じた馬�
   denPass(); /* v8.5：名馬列伝 */
   invalidateIdx(); /* v7.6：読み込みのたびに索引を作り直す */
   if(!S) return;
+  initStallionRoster();
+  for(const _c of [S.horses, S.salePool, S.candidates, S.giftQueue, S.auctionPool, S.rivalHorses, S.rivalMares, S.marePool, S.soldHorses, S.lineStubs]) for(const _x of (_c || [])) fillDamLine(_x); /* 母母母・母母母父の前提を既存レコードにも入れる */
+  for(const _st of (S.stallions || [])){ const _mine = (S.horses || []).find(x => x.status === "stallion" && x.name === _st.name); if(_mine) inheritDamLine(_st, _mine.damId ? damHorseOf(_mine) : null), _st.ggdam = _st.ggdam || _mine.ggdam, _st.ggbms = _st.ggbms || _mine.ggbms, fillDamLine(_st); else if(_st.fictional) fillDamLine(_st); }
   if(!S.raceWinHist) S.raceWinHist = raceWinHistSeed();
   S._skipAuto = false; /* v3.2：スキップ中フラグは読み込み時に必ず落とす（途中保存されても引き継がない） */
   delete S._majorCache; /* 項目313：系統の解決キャッシュは読み込みごとに作り直す（保存値の _ml が正） */
@@ -2721,8 +2805,8 @@ function farmRecords(){
   if(r) out.push({ label: "最多勝", h: r.h, sold: !hs.includes(r.h), v: r.v, disp: r.v + "勝", sub: "" });
   r = pick(bestOf(hs, h => g1WinCount(h)), bestOf(sold, s => s.g1Wins));
   if(r) out.push({ label: "GI・JpnI・海外G1・J-GI最多勝", h: r.h, sold: !hs.includes(r.h), v: r.v, disp: r.v + "勝", sub: horseTopGradeWinText(r.h, r.v) });
-  r = bestOf(hs, h => (h.results ? h.results.length : 0) + (h.preStarts || 0));
-  if(r) out.push({ label: "最多出走", h: r.h, sold: false, v: r.v, disp: r.v + "戦", sub: "" });
+  r = pick(bestOf(hs, h => (h.results ? h.results.length : 0) + (h.preStarts || 0)), bestOf(sold, s => s.starts));
+  if(r) out.push({ label: "最多出走", h: r.h, sold: !hs.includes(r.h), v: r.v, disp: r.v + "戦", sub: "" });
   let streak = null;
   for(const h of hs){ let cur = 0, mx = 0; for(const rr of (h.results || [])){ cur = rr.finish === 1 ? cur + 1 : 0; if(cur > mx) mx = cur; } if(mx > 0 && (!streak || mx > streak.v)) streak = { h, v: mx }; }
   if(streak) out.push({ label: "最多連勝", h: streak.h, sold: false, v: streak.v, disp: streak.v + "連勝", sub: "" });
@@ -2757,13 +2841,13 @@ function reduceClosedDetails(){
   const holders = new Set();
   for(const r of farmRecords()) if(!r.sold && r.h) holders.add(r.h.id);
   const kidsOf = new Map();
-  for(const h of S.horses) if(h.damId){ if(!kidsOf.has(h.damId)) kidsOf.set(h.damId, []); kidsOf.get(h.damId).push(h); }
+  for(const h of (S.horses || []).concat(S.rivalHorses || [], S.rivalMares || [], S.soldHorses || [], S.lineStubs || [], S.marePool || [])) if(h.damId){ if(!kidsOf.has(h.damId)) kidsOf.set(h.damId, []); kidsOf.get(h.damId).push(h); }
   for(let i = 0; i < S.horses.length; i++){
     const h = S.horses[i];
     if(h.reduced || !detailClosed(h)) continue;
     if(h.den || holders.has(h.id)) continue; /* 列伝馬・記録保持者は残す（殿堂馬は detailClosed で除外済み） */
     const stub = { id: h.id, name: h.name, earnings: h.earnings || 0, status: h.status, retired: true, results: [], reduced: true };
-    if(h.sex === "牝" && hasLivingDescendant(h, kidsOf)){ stub.sex = "牝"; stub.damId = h.damId || null; }
+    if(h.sex === "牝" && hasLivingDescendant(h, kidsOf)){ stub.sex = "牝"; stub.damId = h.damId || null; stub.birthYear = h.birthYear; stub.sire = h.sire || null; stub.dam = h.dam || null; Object.assign(stub, damLineFields(h)); }
     S.horses[i] = stub;
   }
   /* 種牡馬を引退した馬の削減スタブは所有馬から外す（2026-12-03 オーナー指示）。
@@ -4514,10 +4598,12 @@ function rivalName(){
 /* 自牧場の表示名（オーナー要望 2026-12-03：名前を変えられるように。未設定なら「自牧場」） */
 function myFarmName(){ return (S.farmName || "").trim() || "自牧場"; }
 /* 世界の血統（オーナー構想 2026-12-03）：他牧場馬にも父（供用中の種牡馬から）と母（世界の牝馬名プール）を持たせる */
-function rivalSireName(){
+function rivalSireName(mare){
   const act = activeStallions();
   const pool = act.length ? act : (S.stallions && S.stallions.length ? S.stallions : DATA.stallions);
-  return pool.length ? pick(pool).name : DATA.stallions[0].name;
+  if(!pool.length) return DATA.stallions[0].name;
+  if(!mare) return pick(pool).name;
+  return pickNameAvoidingDense(() => pick(pool).name, cand => foalCrossWithSire(cand, mare));
 }
 function rivalDamName(){
   const pool = (S.worldMareNames = S.worldMareNames || []);
@@ -4675,7 +4761,7 @@ function makeRivalHorse(farm, age, sireName, initial){
     spd: clamp(base + bias + irnd(-asp, asp), 30, 98), sta: clamp(base - bias + irnd(-asp, asp), 30, 98), gut: clamp(base + irnd(-asp, asp), 30, 98),
     pow: clamp(base + irnd(-asp, asp), 30, 98), /* 項目373：馬場状態の割り引き緩和（goingFactor）用に自牧場と同じ4パラメータ目を持たせる */
     tier: rank, figs: [], rating: null, starts: 0, wins: 0, lastAbs: null, busyAbs: -1,
-    sire: sire.name, bms, dam: rivalDamName(), damId: null, /* 血統背景（世界構想 2026-12-03） */
+    sire: sire.name, bms: null, dam: rivalDamName(), damId: null, grandam: null, gbms: null, ggdam: null, ggbms: null, /* 血統背景（世界構想 2026-12-03） */
     gw: 0, g1: 0, gradedWins: 0, g1Wins: 0, yYear: 0, yG1: 0, yGw: 0, yDirt: 0, yFig: 0, awards: [],
     gLog: [], lineLog: [], earnings: 0, winStreak: 0, restUntilAbs: 0, rotCand: [], /* 項目373：自牧場と同じ判定のための記録 */
     results: [], expPolicy: "普通", /* 項目374：自牧場の自動出走が読む入力。results は rivalRaceCredit が自牧場と同じ形で積む。遠征の段は項目373の決定どおり全頭「普通」（effectiveExpTier が読む） */
@@ -4689,6 +4775,7 @@ function makeRivalHorse(farm, age, sireName, initial){
   rhNew.quirk = rollQuirk(rhNew.temp); /* 癖 */
   rhNew.aff = genAffinities(rhNew); /* 項目373：他牧場馬にも自牧場と同じ生成（genAffinities）で適性を持たせる */
   rollTalent(rhNew); /* 素質（1%抽選・パラメータ底上げ込み） */
+  fillDamLine(rhNew); /* 他牧場馬も母母・母母父・母母母・母母母父まで持つ */
   rivalInitGrowth(rhNew); /* 生成パラメータを潜在値とし、現在値は年齢・成長型に応じた到達分から始める */
   return rhNew;
 }
@@ -4855,7 +4942,7 @@ function initRivals(){
   for(const birthYear of [S.year - 1, S.year]){
     for(const m of S.rivalMares){
       const age = birthYear - m.birthYear;
-      if(age >= 4 && age <= 16 && Math.random() < rivalProductionRate(age)) S.rivalFoals.push({ id: "rvf" + (S.rivalSeq = (S.rivalSeq || 0) + 1), sex: Math.random() < 0.48 ? "牝" : "牡", birthYear, sire: rivalSireName(), dam: m.name, damId: m.id, farm: m.farm });
+      if(age >= 4 && age <= 16 && Math.random() < rivalProductionRate(age)) S.rivalFoals.push({ id: "rvf" + (S.rivalSeq = (S.rivalSeq || 0) + 1), sex: Math.random() < 0.48 ? "牝" : "牡", birthYear, sire: rivalSireName(m), dam: m.name, damId: m.id, farm: m.farm, ...damLineFields({ birthYear: S.year, bms: m.sire, grandam: m.dam, gbms: m.bms, ggdam: m.grandam, ggbms: m.gbms, gggdam: m.ggdam, gggbms: m.ggbms, ggggdam: m.gggdam }) });
     }
   }
 }
@@ -5795,8 +5882,8 @@ function sireWorldLine(name){
    買われなかった牝馬はここで記録が終わる。買われた牝馬は他牧場の繁殖牝馬になる（片道1回だけ追う） */
 function rivalMareRecord(m, farm){ /* 他牧場繁殖牝馬レコード：母側材料（母父・馬場・成長型・能力・相性・馬特性・母方血統）を残す */
   return { id: m.id, name: m.name, sex: "牝", birthYear: m.birthYear, sire: m.sire || null, dam: m.dam || null, damId: m.damId || null,
-    bms: m.bms || null, grandam: m.grandam || null, gbms: m.gbms || null, farm, sinceYear: S.year, pregnant: null, status: "broodmare", rival: true, breedRetired: false,
-    g1Wins: m.g1Wins || 0, gradedWins: m.gradedWins || 0, winGrades: m.winGrades || null,
+    ...damLineFields(m), farm, sinceYear: S.year, pregnant: null, status: "broodmare", rival: true, breedRetired: false,
+    g1Wins: m.g1Wins != null ? m.g1Wins : (m.g1 || 0), gradedWins: m.gradedWins != null ? m.gradedWins : (m.gw || 0), winGrades: m.winGrades || null,
     distFactor: m.distFactor !== undefined ? m.distFactor : distFactorByBand(m.distMin, m.distMax), distMin: m.distMin != null ? m.distMin : null, distMax: m.distMax != null ? m.distMax : null,
     surface: m.surface || "芝", surfT: m.surfT || null, surfD: m.surfD || null, growth: m.growth || (m.gtype ? G_DISP[m.gtype] : "普通"), gtype: m.gtype || familyVariant(m.growth || "普通"),
     spd: m.spd, sta: m.sta, gut: m.gut, pow: m.pow, temp: m.temp, quirk: m.quirk || null, talent: m.talent || null, pace: (typeof m.pace === "number" ? m.pace : paceDraw()), jizoku: !!m.jizoku,
@@ -5821,7 +5908,7 @@ function rivalBreedPass(){
     const age = S.year - m.birthYear;
     if(age > 16) m.breedRetired = true;
     if(m.breedRetired) continue;
-    if(age >= 4 && Math.random() < rivalProductionRate(age)) S.rivalFoals.push({ id: "rvf" + (S.rivalSeq = (S.rivalSeq || 0) + 1), sex: Math.random() < 0.48 ? "牝" : "牡", birthYear: S.year, sire: rivalSireName(), dam: m.name, damId: m.id, farm: m.farm });
+    if(age >= 4 && Math.random() < rivalProductionRate(age)) S.rivalFoals.push({ id: "rvf" + (S.rivalSeq = (S.rivalSeq || 0) + 1), sex: Math.random() < 0.48 ? "牝" : "牡", birthYear: S.year, sire: rivalSireName(m), dam: m.name, damId: m.id, farm: m.farm, ...damLineFields({ birthYear: S.year, bms: m.sire, grandam: m.dam, gbms: m.bms, ggdam: m.grandam, ggbms: m.gbms, gggdam: m.ggdam, gggbms: m.ggbms, ggggdam: m.gggdam }) });
   }
 }
 /* 項目328（2026-12-03 オーナー決定）：グレード昇降格の再導入。
@@ -5850,9 +5937,9 @@ function rivalYearEnd(){
   for(const rh of retiring){
     rh.retired = true;
     rh.domEntry = null; if(rh.trip) cancelRivalTrip(rh); clearFutureEntries(rh); /* 引退時に未来の計画・遠征予約・出走登録を消す */
-    if(rh.damId){
-      /* 系統の記録はスタブとして残す（牝系グラフ用）。追跡中の牝馬の娘はその牧場で繁殖に入る */
-      (S.lineStubs = S.lineStubs || []).push({ id: rh.id, name: rh.name, sex: rh.sex, birthYear: rh.birthYear, sire: rh.sire || null, dam: rh.dam || null, damId: rh.damId, g1Wins: rh.g1 || 0, gradedWins: rh.gw || 0, winGrades: rh.winGrades || null, status: "racehorse", retired: true });
+    {
+      /* 系統の記録はスタブとして残す（牝系グラフ用）。初期他牧場馬も含め、牝馬はその牧場で繁殖に入る */
+      (S.lineStubs = S.lineStubs || []).push({ id: rh.id, name: rh.name, sex: rh.sex, birthYear: rh.birthYear, sire: rh.sire || null, dam: rh.dam || null, damId: rh.damId, ...damLineFields(rh), g1Wins: rh.g1 || 0, gradedWins: rh.gw || 0, winGrades: rh.winGrades || null, status: "racehorse", retired: true });
       if(rh.sex === "牝" && (S.rivalMares || []).filter(m => m.farm === rh.farm && !m.breedRetired).length < 50)
         S.rivalMares.push(rivalMareRecord(rh, rh.farm)); /* 母側材料を残す */
     }
@@ -5864,6 +5951,7 @@ function rivalYearEnd(){
     for(const foal of due){
       const rh = makeRivalHorse(f, 2, foal.sire);
       rh.id = foal.id; rh.sex = foal.sex; rh.sire = foal.sire; rh.dam = foal.dam; rh.damId = foal.damId;
+      { const _dm = (S.rivalMares || []).find(m => m.id === foal.damId); if(_dm) inheritDamLine(rh, _dm); else { rh.bms = foal.bms || rh.bms; rh.grandam = foal.grandam || rh.grandam; rh.gbms = foal.gbms || rh.gbms; rh.ggdam = foal.ggdam || rh.ggdam; rh.ggbms = foal.ggbms || rh.ggbms; rh.gggdam = foal.gggdam || rh.gggdam; rh.gggbms = foal.gggbms || rh.gggbms; rh.ggggdam = foal.ggggdam || rh.ggggdam; fillDamLine(rh); } } /* 他牧場産駒も母から母母母まで引き継ぐ */
       /* 2026-12-16 オーナー決定：他牧場の仔の距離帯は父の帯をそのまま入れず、父母両方から継承する（中心＝父50%・母35%・母父15%＋中心のブレ、幅＝父60%・母40%＋ばらつき0.7〜1.3倍（平均1.0）、200〜2000m）。母の帯が無い場合は父のみで幅の形を掛ける */
       {
         const damM = (S.rivalMares || []).find(m => m.id === foal.damId);
@@ -5896,7 +5984,7 @@ function rivalYearEnd(){
         /* 母側材料で仔の形を決める：成長型・馬場・pace・気性・血統の母方。相性は距離帯が確定した後に生成し、父母の印を継承する */
         if(damM){
           if(damM.sire) rh.bms = damM.sire;
-          rh.grandam = damM.dam || null; rh.gbms = damM.bms || null;
+          rh.grandam = damM.dam || rh.grandam; rh.gbms = damM.bms || rh.gbms; rh.ggdam = damM.grandam || rh.ggdam; rh.ggbms = damM.gbms || rh.ggbms; rh.gggdam = damM.ggdam || rh.gggdam; rh.gggbms = damM.ggbms || rh.gggbms; rh.ggggdam = damM.gggdam || rh.ggggdam; fillDamLine(rh);
           rh.gtype = inheritGrowth(sireSt ? stGtype(sireSt) : rh.gtype, damM.gtype || familyVariant(damM.growth || "普通"));
           rh.growth = G_DISP[rh.gtype];
           if(sireSt){ const sType = bornSurfTypeOf(sireSt), dType = bornSurfTypeOf(damM); const cType = inheritSurfType(sType, dType, 0, 0); const [ct, cd] = surfMarksForType(cType, sType === "両刀" || dType === "両刀"); setSurfMarks(rh, ct, cd); }
@@ -6209,7 +6297,7 @@ function onNewYear(){ if(!S.raceWinHist) S.raceWinHist=raceWinHistSeed(); for(co
         status:"foal", coat: inheritCoat(sireCoat, h.coat),
         distMin: applyDistFactorEndpoint(r50(centre - width/2), r50(centre + width/2), foalExprKind)[0], distMax: applyDistFactorEndpoint(r50(centre - width/2), r50(centre + width/2), foalExprKind)[1],
         growth: G_DISP[foalGt], gtype: foalGt, pace: inheritPace(paceOf(st), paceOf(h)), ability: 70 });
-      foal.grandam = h.dam || null; foal.gbms = h.bms || null; /* 母母・母母父を保存し、母の売却後も母方が切れないようにする */
+      inheritDamLine(foal, h); /* 母母・母母父・母母母・母母母父を保存し、母の売却後も母方が切れない */ /* 母母・母母父を保存し、母の売却後も母方が切れないようにする */
       foal.distFactor = foalFactor;
       foal._ml = stallionMajorLine(st); /* 項目313：大系統は出生時に父から保存して受け継ぐ（都度判定しない） */
       foal.branchId = rawBranchIdOfStallion(st); /* 項目314：分家の所属も出生時に保存（父の所属を引き継ぐ。消滅分家も含む素の所属） */
@@ -7974,7 +8062,7 @@ function chooseMare(id){
   m.breedingSince = S.year; /* v3.4 */
   S.horses.push(m);
   S.salePool = S.candidates.filter(x=>x.id!==id);
-  for(const m of S.salePool) m.pregnant = { sire: saleCoverSireName(), dueYear: S.year + 1 }; /* v8.1：セールに出る候補も受胎済みで出現する */
+  for(const m of S.salePool) m.pregnant = { sire: saleCoverSireName(m), dueYear: S.year + 1 }; /* v8.1：セールに出る候補も受胎済みで出現する */
   S.candidates = [];
   S.phase = "play";
   topic("🌸 " + m.name + " が牧場の最初の繁殖牝馬になりました。2月からの繁殖シーズンに種付けしましょう");
@@ -8077,7 +8165,7 @@ function makeGift(kind){
   /* 贈呈馬の名前は farmFoalName で冠名を効かせる（v0.58・オーナー指摘）。母名は実在モデルの名前／架空名のいずれも冠名を付けない */
   const h = newHorse({ name:farmFoalName(), sex: spec.sex, birthYear: is2 ? 2024 : is0 ? 2026 : 2025, sire: spec.sire, dam: spec.dam || foalName(), bms: spec.bms,
     status: is2 ? "racehorse" : is0 ? "foal" : "yearling", surface: spec.surface, distMin: spec.distMin, distMax: spec.distMax, growth: G_DISP[spec.gtype], gtype: spec.gtype, ability: 75, coat: spec.coat || randomCoat() });
-  h.grandam = spec.grandam || foalName(); h.gbms = spec.gbms; /* 母母・母母父まで持たせて血統表の母方を奥まで埋める（繁殖牝馬と同じ流儀） */
+  h.grandam = spec.grandam || foalName(); h.gbms = spec.gbms; h.ggdam = spec.ggdam || null; h.ggbms = spec.ggbms || null; fillDamLine(h); /* ギフトも母母母・母母母父まで埋める */ /* 母母・母母父まで持たせて血統表の母方を奥まで埋める（繁殖牝馬と同じ流儀） */
   /* 架空の母・母母名が本馬や母と同名になると血統表の照合（personRec）が壊れるため、被ったら引き直す */
   if(!spec.dam){ while(h.dam === h.name) h.dam = foalName(); }
   if(!spec.grandam){ while(h.grandam === h.name || h.grandam === h.dam) h.grandam = foalName(); }
@@ -8131,7 +8219,7 @@ function buildDebugHorse(o){
   { const plausible = x => x.sex === "牝" && x.name === h.dam && (h.birthYear - x.birthYear) >= 4 && (h.birthYear - x.birthYear) <= 17;
     const dm = (S.horses || []).filter(plausible).sort((a, b) => b.birthYear - a.birthYear)[0]
       || (S.soldHorses || []).filter(plausible).sort((a, b) => b.birthYear - a.birthYear)[0];
-    if(dm) h.damId = dm.id; }
+    if(dm){ h.damId = dm.id; inheritDamLine(h, dm); } else fillDamLine(h); }
   h.spd = spd; h.sta = sta; h.gut = gut;
   h.pow = clampP(o.pow != null ? o.pow : 75); syncAbility(h); /* v8.0 */
   h.temp = o.temp != null ? o.temp : 55;
@@ -8829,9 +8917,9 @@ function makeAuctionYoung(){
   const r = Math.random();
   const rank = r < 0.05 ? "S" : r < 0.25 ? "A" : r < 0.70 ? "B" : "C"; /* AI配分：S5/A20/B45/C30 */
   const age = age0;
-  const h = newHorse({ name: foalName(), sex: Math.random() < 0.5 ? "牡" : "牝", birthYear: S.year - age, sire: sire.name, dam: foalName(), bms: pick(eraStallionPool(S.year - age - 8).concat(extraSiresForBms(S.year - age - 8))).name,
+  const h = newHorse({ name: foalName(), sex: Math.random() < 0.5 ? "牡" : "牝", birthYear: S.year - age, sire: sire.name, dam: foalName(), bms: null,
     status: age === 2 ? "racehorse" : "yearling", surface: sire.surface, distMin: sire.dist[0], distMax: sire.dist[1], growth: sire.growth, gtype: familyVariant(sire.growth), ability: 70 });
-  h.grandam = foalName(); h.gbms = pick(eraStallionPool(S.year - age - 16).concat(extraSiresForBms(S.year - age - 16))).name;
+  h.grandam = foalName(); fillDamLine(h); /* 若馬セリも母母母・母母母父まで埋める */
   const base = auctionBase(rank);
   const asp = auctionSpread(rank);
   const mid = (sire.dist[0] + sire.dist[1]) / 2;
@@ -8860,8 +8948,9 @@ function makeAuctionRival(rh){
   const bms = rh.bms || (damRec && damRec.sire ? damRec.sire : pick(eraStallionPool(S.year - 10).concat(extraSiresForBms(S.year - 10))).name);
   const h = newHorse({ name: rh.name, sex: rh.sex, birthYear: rh.birthYear, sire: rh.sire, dam: rh.dam, damId: rh.damId || null, bms,
     status: "racehorse", surface: rh.surface, distMin: rh.distMin, distMax: rh.distMax, growth: G_DISP[rh.gtype] || rh.gtype, gtype: rh.gtype, ability: 70 }); /* 成長型は表示型で持ち、damIdも引き継ぐ */
-  h.grandam = damRec && damRec.dam ? damRec.dam : foalName();
-  h.gbms = damRec && damRec.bms ? damRec.bms : pick(eraStallionPool(S.year - 18).concat(extraSiresForBms(S.year - 18))).name;
+  h.grandam = (damRec && damRec.dam) || rh.grandam || foalName();
+  h.gbms = (damRec && damRec.bms) || rh.gbms || pick(eraStallionPool(S.year - 18).concat(extraSiresForBms(S.year - 18))).name;
+  h.ggdam = (damRec && damRec.grandam) || rh.ggdam || null; h.ggbms = (damRec && damRec.gbms) || rh.ggbms || null; h.gggdam = (damRec && damRec.ggdam) || rh.gggdam || null; h.gggbms = (damRec && damRec.ggbms) || rh.gggbms || null; h.ggggdam = (damRec && damRec.gggdam) || rh.ggggdam || null; fillDamLine(h); /* 他牧場産セリも母母母まで引き継ぐ */
   setParams(h, rh.spd, rh.sta, rh.gut);
   h.pow = rh.pow != null ? rh.pow : clampParam(polarisePow(Math.round((rh.spd + rh.sta) / 2) + irnd(-6, 6))); /* パワーは引き直さず引き継ぐ */
   syncAbility(h);
@@ -8974,8 +9063,8 @@ function foalingRisk(age){ return age>=17 ? 0.30 : age===16 ? 0.22 : age===15 ? 
 function compatScore(m, st){
   let s = 0;
   const ov = (a, b) => a === b ? 1 : (a === "○" && b === "✕") || (a === "✕" && b === "○") ? 0 : 0.5;
-  s += ov(surfMarkOf(st, "芝"), surfMarkOf(m, "芝")) + ov(surfMarkOf(st, "ダート"), surfMarkOf(m, "ダート")); /* v3.9：馬場の一致は面ごとのマークの重なり（最大2点） */
-  const overlap = Math.min(m.distMax, st.dist[1]) - Math.max(m.distMin, st.dist[0]);
+  s += ov(bornSurfMarkOf(st, "芝"), bornSurfMarkOf(m, "芝")) + ov(bornSurfMarkOf(st, "ダート"), bornSurfMarkOf(m, "ダート")); /* v3.9：馬場の一致は面ごとのマークの重なり（最大2点）。仔生成と同じく生まれつきの値で読む */
+  const overlap = Math.min(bornDistMaxOf(m), st.dist[1]) - Math.max(m.distMin, st.dist[0]);
   if(overlap>=400) s += 2; else if(overlap>=0) s += 1;
   return s;
 }
@@ -9000,19 +9089,60 @@ function pedigreeAncestors(rootName, maxGen){
   return map;
 }
 
-/* クロス11区分の統一判定（2026-12-31）：5代以内の共通祖先パス全件、w=2^(10-(a+b))、minとWで上から最初に一致した区分（非相殺） */
-function crossPathsOf(name){
-  const map={};
-  const walk=(n,gen)=>{ if(!n||gen>5) return; (map[n]=map[n]||[]).push(gen); const rec=personRec(n); if(!rec) return; walk(rec.sire,gen+1); walk(rec.dam,gen+1); };
-  walk(name,1); return map;
+/* クロス11区分の統一判定（2026-12-31）：父母それぞれ5代以内の共通祖先。
+   近い共通祖先が成立している場合、その祖先より上の世代の重なりは同じ血の
+   重なりなので別に数えない。経路単位で、両側とも近い共通祖先の経路の
+   延長になっている組を除く（例：父と母父が同じ馬の1×2では、その父の
+   2×3・母の2×3・祖父の3×4は数えない）。別の経路で現れる同じ祖先は数える */
+function canonCrossName(n){ return (typeof canonAncestorName === "function" ? canonAncestorName(n) : n); }
+function crossOccFromName(rootName){
+  const out = [];
+  const walk = (name, gen, path) => {
+    if(!name || gen > 5) return;
+    out.push({ name: canonCrossName(name), gen, path });
+    if(gen >= 5) return;
+    const rec = personRec(name);
+    if(!rec) return;
+    walk(rec.sire, gen + 1, path + "s");
+    walk(rec.dam, gen + 1, path + "d");
+  };
+  walk(rootName, 1, "");
+  return out;
 }
-const _crossUniCache=new Map();
-function crossUniOf(stName,mareName){
-  const _ck=stName+'|'+mareName; if(_crossUniCache.has(_ck)) return _crossUniCache.get(_ck);
-  if(!stName||!mareName) return {key:'ob',label:'5代OB',rankPts:0,inj:0,injTough:0,conc:1,sel:1.0,W:0,min:null,count:0};
-  const A=crossPathsOf(stName),B=crossPathsOf(mareName);
-  let W=0,min=99,count=0;
-  for(const n of Object.keys(A)){ if(!B[n]) continue; for(const a of A[n]) for(const b of B[n]){ W+=Math.pow(2,10-(a+b)); if(a<min)min=a; if(b<min)min=b; count++; } }
+function crossOccFromDamRecord(h){
+  /* 母側はレコードの母方欄を正とし、母父・母母父など種牡馬の節だけ
+     その馬の父母へ広げる（血統表の辿り方と同じ） */
+  const out = [];
+  const explicit = {};
+  if(h.dam) explicit[h.dam] = [h.bms, h.grandam];
+  if(h.grandam) explicit[h.grandam] = [h.gbms, h.ggdam];
+  if(h.ggdam) explicit[h.ggdam] = [h.ggbms, h.gggdam];
+  if(h.gggdam) explicit[h.gggdam] = [h.gggbms, h.ggggdam];
+  const walk = (name, gen, path) => {
+    if(!name || gen > 5) return;
+    out.push({ name: canonCrossName(name), gen, path });
+    if(gen >= 5) return;
+    const kids = explicit[name];
+    if(kids){ walk(kids[0], gen + 1, path + "s"); walk(kids[1], gen + 1, path + "d"); return; }
+    const rec = personRec(name);
+    if(!rec) return;
+    walk(rec.sire, gen + 1, path + "s");
+    walk(rec.dam, gen + 1, path + "d");
+  };
+  walk(h.dam, 1, "");
+  return out;
+}
+function keptCrossPairs(A, B){
+  const byNameB = {};
+  for(const b of B) (byNameB[b.name] = byNameB[b.name] || []).push(b);
+  const pairs = [];
+  for(const a of A) for(const b of (byNameB[a.name] || []))
+    pairs.push({ name: a.name, a: a.gen, b: b.gen, pa: a.path, pb: b.path });
+  return pairs.filter(p => !pairs.some(q => q !== p
+    && p.pa.startsWith(q.pa) && p.pb.startsWith(q.pb)
+    && (q.pa.length < p.pa.length || q.pb.length < p.pb.length)));
+}
+function classifyCross(W, min, count){
   let r;
   if(W===0) r={key:'ob',label:'5代OB',rankPts:0,inj:0,injTough:0,conc:1,sel:1.0};
   else if(min===1&&W>=128) r={key:'directExtreme',label:'直系(極)',rankPts:-7,inj:0.08,injTough:0.06,conc:0.10,sel:-6};
@@ -9025,42 +9155,64 @@ function crossUniOf(stName,mareName){
   else if(W>=4) r={key:'effMid',label:'有効(中)',rankPts:1.0,inj:0,injTough:0,conc:1,sel:0};
   else if(W>=2) r={key:'effLow',label:'有効(軽)',rankPts:0.5,inj:0,injTough:0,conc:1,sel:0};
   else r={key:'thin',label:'希薄',rankPts:0,inj:0,injTough:0,conc:1,sel:0};
-  r.W=W; r.min=count?min:null; r.count=count; _crossUniCache.set(_ck,r); return r;
+  r.W=W; r.min=count?min:null; r.count=count;
+  return r;
+}
+function crossUniFromPairs(pairs){
+  let W=0,min=99;
+  for(const p of pairs){ W+=Math.pow(2,10-(p.a+p.b)); if(p.a<min)min=p.a; if(p.b<min)min=p.b; }
+  return classifyCross(W,min,pairs.length);
+}
+function crossPathsOf(name){
+  const map={};
+  for(const o of crossOccFromName(name)) (map[o.name]=map[o.name]||[]).push(o.gen);
+  return map;
+}
+const _crossUniCache=new Map();
+function crossUniOf(stName,mareName){
+  const _ck=stName+'|'+mareName+'|'+_pedVer; if(_crossUniCache.has(_ck)) return _crossUniCache.get(_ck);
+  if(!stName||!mareName) return {key:'ob',label:'5代OB',rankPts:0,inj:0,injTough:0,conc:1,sel:1.0,W:0,min:null,count:0};
+  const r = crossUniFromPairs(keptCrossPairs(crossOccFromName(stName), crossOccFromName(mareName)));
+  _crossUniCache.set(_ck,r); return r;
 }
 function crossUniFromPaths(paths){ /* 単体確認用：[[a,b],...] */
-  let W=0,min=99; for(const [a,b] of paths){ W+=Math.pow(2,10-(a+b)); min=Math.min(min,a,b); }
   if(!paths.length) return crossUniOf(null,null);
-  const A={'X':paths.map(x=>x[0])},B={'X':paths.map(x=>x[1])};
-  let r; const count=paths.length;
-  if(W===0) r={key:'ob',label:'5代OB',rankPts:0,inj:0,injTough:0,conc:1,sel:1.0};
-  else if(min===1&&W>=128) r={key:'directExtreme',label:'直系(極)',rankPts:-7,inj:0.08,injTough:0.06,conc:0.10,sel:-6};
-  else if(min===1) r={key:'directHeavy',label:'直系(重)',rankPts:-5,inj:0.06,injTough:0.04,conc:0.20,sel:-4};
-  else if(W>=64) r={key:'severe',label:'重度',rankPts:-4,inj:0.04,injTough:0.015,conc:0.30,sel:-3};
-  else if(W>=32) r={key:'strong',label:'強度',rankPts:-3,inj:0.015,injTough:0.01,conc:0.60,sel:-2};
-  else if(min===2) r={key:'biasWarn',label:'偏り警戒',rankPts:-2,inj:0.01,injTough:0.005,conc:0.75,sel:-1.5};
-  else if(W>=16) r={key:'warn',label:'警戒',rankPts:-1,inj:0.005,injTough:0,conc:0.90,sel:-0.5};
-  else if(W>=8) r={key:'effHigh',label:'有効(上)',rankPts:1.5,inj:0,injTough:0,conc:1,sel:0};
-  else if(W>=4) r={key:'effMid',label:'有効(中)',rankPts:1.0,inj:0,injTough:0,conc:1,sel:0};
-  else if(W>=2) r={key:'effLow',label:'有効(軽)',rankPts:0.5,inj:0,injTough:0,conc:1,sel:0};
-  else r={key:'thin',label:'希薄',rankPts:0,inj:0,injTough:0,conc:1,sel:0};
-  r.W=W;r.min=min;r.count=count;return r;
+  return crossUniFromPairs(paths.map(x=>({a:x[0],b:x[1]})));
+}
+/* レコード（父・母・母父・母母・母母父…を持つ馬）の父母クロス。生成直後で
+   索引にまだ入っていない馬にも使える */
+function recordCrossOf(h){
+  if(!h || !h.sire || !h.dam) return classifyCross(0,99,0);
+  try { return crossUniFromPairs(keptCrossPairs(crossOccFromName(h.sire), crossOccFromDamRecord(h))); }
+  catch(e){ return classifyCross(0,99,0); }
+}
+function isDenseCross(c){ return !!c && (c.min === 1 || c.W >= 64); } /* 直系（極）・直系（重）・重度 */
+/* 生成側の引き直し：濃い区分になる候補は最大24回まで引き直す。
+   候補が尽きたら、引いた中で最も薄いもの（W最小、同点は近い世代が遠い方）を採る */
+function pickNameAvoidingDense(draw, evaluate){
+  let best = null, bestCross = null;
+  for(let i = 0; i < 24; i++){
+    const cand = draw();
+    if(cand == null) break;
+    const c = evaluate(cand);
+    if(!isDenseCross(c)) return cand;
+    if(!bestCross || c.W < bestCross.W || (c.W === bestCross.W && (c.min || 0) > (bestCross.min || 0))){ best = cand; bestCross = c; }
+  }
+  return best;
+}
+function foalCrossWithSire(sireName, mare){
+  if(!mare) return classifyCross(0,99,0);
+  return recordCrossOf({ sire: sireName, dam: mare.name, bms: mare.sire, grandam: mare.dam, gbms: mare.bms,
+    ggdam: mare.grandam, ggbms: mare.gbms, gggdam: mare.ggdam, gggbms: mare.ggbms, ggggdam: mare.gggdam });
 }
 function inbredCross(stName, mareName){
   if(!stName || !mareName) return null;
-  const A = pedigreeAncestors(stName, 4), B = pedigreeAncestors(mareName, 4);
-  let best = null;
-  const tied = [];
-  for(const n of Object.keys(A)){
-    if(B[n] == null) continue;
-    const a = A[n], b = B[n], sum = a + b;
-    if(!best || sum < best.sum){ best = { name: n, a, b, sum }; tied.length = 0; tied.push(n); }
-    else if(sum === best.sum) tied.push(n);
-  }
-  if(!best) return null;
-  /* 共通祖先が最も近い段で2頭以上重なる配合（全兄妹など）は遺伝的な濃さが1段上：
-     全兄妹（2×2が2頭）は親子配合（1×2）と同等として扱う（オーナー指摘 2026-11-23） */
-  best.dbl = tied.length >= 2;
-  return best;
+  const pairs = keptCrossPairs(crossOccFromName(stName), crossOccFromName(mareName));
+  if(!pairs.length) return null;
+  pairs.sort((x,y)=>(x.a+x.b)-(y.a+y.b));
+  const best = pairs[0];
+  const tied = new Set(pairs.filter(p=>p.a+p.b===best.a+best.b).map(p=>p.name));
+  return { name: best.name, a: best.a, b: best.b, sum: best.a + best.b, dbl: tied.size >= 2 };
 }
 function inbredInfoOf(h){ /* 馬自身のインブリード：出生時の保存値を優先し、無ければ父母名から再計算する */
   if(!h) return null;
@@ -9073,26 +9225,33 @@ function inbredScoreAdj(m, st){ return crossUniOf(st.name,m.name).sel; }
 function inbredConcMul(m, st){ return crossUniOf(st.name,m.name).conc; }
 function inbredRowHtml(h){ if(!h||!h.sire||!h.dam) return ""; const cu=crossUniOf(h.sire,h.dam); if(!cu.W) return ""; return "<dt>クロス</dt><dd>区分：" + cu.label + (h.talent==="tireless" ? " <span class='sub'>タフガイのため故障リスクは1段軽減</span>" : "") + "</dd>"; }
 
-function inbredCrossAll(stName, mareName){ /* 共通祖先の全クロス（近い順）。血量%付き */
+function inbredCrossAll(stName, mareName){ /* 共通祖先のクロス（近い順）。近い共通祖先に含まれる上の世代は出さない。血量%付き */
   if(!stName || !mareName) return [];
-  const A = pedigreeAncestors(stName, 4), B = pedigreeAncestors(mareName, 4);
-  const out = [];
-  for(const n of Object.keys(A)){
-    if(B[n] == null) continue;
-    const a = A[n], b = B[n];
-    out.push({ name: n, a, b, sum: a + b, pct: (Math.pow(0.5, a) + Math.pow(0.5, b)) * 100 });
+  const pairs = keptCrossPairs(crossOccFromName(stName), crossOccFromName(mareName));
+  const byName = {};
+  for(const p of pairs){
+    const e = byName[p.name] || (byName[p.name] = { name: p.name, pairs: [], aPaths: {}, bPaths: {} });
+    e.pairs.push([p.a, p.b]); e.aPaths[p.pa] = p.a; e.bPaths[p.pb] = p.b;
   }
+  const out = Object.values(byName).map(e => {
+    e.pairs.sort((x,y)=>(x[0]+x[1])-(y[0]+y[1]));
+    let pct = 0;
+    for(const k in e.aPaths) pct += Math.pow(0.5, e.aPaths[k]) * 100;
+    for(const k in e.bPaths) pct += Math.pow(0.5, e.bPaths[k]) * 100;
+    return { name: e.name, a: e.pairs[0][0], b: e.pairs[0][1], pairs: e.pairs,
+      sum: e.pairs[0][0] + e.pairs[0][1], pct };
+  });
   out.sort((x, y) => x.sum - y.sum || y.pct - x.pct);
   return out;
 }
 function miracleCrossOf(stName, mareName){ return null; }
-function inbredPedigreeHtml(h){ /* v7.4.1：馬詳細の血統に、危険度に関係なく全クロスを表示する（オーナー要望） */
+function inbredPedigreeHtml(h){ /* 馬詳細の血統に、危険度に関係なくクロスを表示する。近い共通祖先に含まれる上の世代は重ねて出さない */
   if(!h || !h.sire || !h.dam) return "";
   const list = inbredCrossAll(h.sire, h.dam);
   if(!list.length) return "";
   const items = list.slice(0, 4).map(c => {
-    const miracle = (c.a === 3 && c.b === 4) || (c.a === 4 && c.b === 3);
-    return c.name + " " + c.a + "×" + c.b + "（血量" + (Math.round(c.pct * 100) / 100) + "%）" + (miracle ? " <span class='ok'>✨奇跡の血量</span>" : "");
+    const miracle = c.pairs.some(pr => (pr[0] === 3 && pr[1] === 4) || (pr[0] === 4 && pr[1] === 3));
+    return c.name + " " + c.pairs.map(pr => pr[0] + "×" + pr[1]).join("・") + "（血量" + (Math.round(c.pct * 100) / 100) + "%）" + (miracle ? " <span class='ok'>✨奇跡の血量</span>" : "");
   });
   return "<div class='sub' style='margin-top:4px;'>インブリード：" + items.join("／") + (list.length > 4 ? " ほか" : "") + "</div>";
 }
@@ -9253,14 +9412,14 @@ function broodmareTable(){
       + fsel("mfFeeMax", mateFilter.feeMax, [["all","種付料上限なし"],["3000","〜3,000万円"],["1500","〜1,500万円"],["800","〜800万円"],["400","〜400万円"]])
       + fsel("mfGrowth", mateFilter.growth, [["all","成長すべて"],["早熟","早熟"],["普通","普通"],["晩成","晩成"],["超晩成","超晩成"]])
       + "<label><input type='checkbox' id='mfHome'"+(mateFilter.homeOnly?" checked":"")+"> 自家製だけ</label></div>";
-    const mareBmsLine = majorLineOfName(m.sire); /* この牝馬の父＝産駒の母父の系（系統の個性 v0.54） */
+    const mareBmsLine = resolveMajorOfName(m.sire); /* この牝馬の父＝産駒の母父の系（系統の個性 v0.54） */
     const list = sortedForMating(m);
     html += "<div class='sub' style='margin-top:6px;'>"+m.name+"（"+m.surface+" "+m.distMin+"-"+m.distMax+"m・母父 "+m.bms+"）への種付け候補 "+list.length+" 頭。相性は馬場と距離の重なりから見た目安です。</div>";
     html += "<table><tr><th></th><th>種牡馬</th><th>地域</th><th>馬場</th><th>距離</th><th>成長</th><th>継承性</th><th>格</th><th>傾向</th><th>種付料</th><th>相性</th><th></th></tr>";
     for(const st of list){
       const cu = crossUniOf(st.name, m.name);
-      const mir = inbredCrossAll(st.name, m.name).find(c => (c.a === 3 && c.b === 4) || (c.a === 4 && c.b === 3));
-      const note = (cu.W ? "クロス区分：" + cu.label : inbreedNote(m, st)) + (mir ? " ✨奇跡の血量 18.75%（" + mir.name + " " + mir.a + "×" + mir.b + "）" : "");
+      const mir = inbredCrossAll(st.name, m.name).find(c => c.pairs.some(pr => (pr[0] === 3 && pr[1] === 4) || (pr[0] === 4 && pr[1] === 3)));
+      const note = (cu.W ? "クロス区分：" + cu.label : inbreedNote(m, st)) + (mir ? " ✨奇跡の血量 18.75%（" + mir.name + " " + mir.pairs.filter(pr => (pr[0] === 3 && pr[1] === 4) || (pr[0] === 4 && pr[1] === 3)).map(pr => pr[0] + "×" + pr[1]).join("・") + "）" : "");
       html += "<tr><td><button data-fav='"+st.name+"' class='ghost' title='お気に入り'>"+((S.favs||[]).includes(st.name)?"★":"☆")+"</button></td><td>"+st.name+(isHomebredStallion(st)?" <span class='ok'>自家製</span>":"")+(st.sire?" <span class='sub'>父 "+st.sire+"</span>":"")+"<br><span class='sub'>配合の色："+lineColourText(lineBlend(stallionMajorLine(st), mareBmsLine, m.bms, branchOfSire(st.name), branchOfSire(m.sire)))+"</span></td><td>"+(st.region==="overseas"?"海外":"国内")+"</td><td>"+st.surface+"</td><td>"+st.dist[0]+"-"+st.dist[1]+"m</td><td>"+st.growth+"</td><td>"+inheritOf(st)+"</td><td>"+st.fee_tier+"</td><td>"+stallionTendency(st)+"</td><td>"+(stallionFee(st)===0 ? "無料" : man(stallionFee(st)))+"</td><td>"+compatMark(m, st)+(isNickPair(st, m, mareBmsLine)?" <span class=\'ok\'>✨ニックス</span>":"")+(nickHintFor(st, m)?" <span class=\'sub\'>"+nickHintFor(st, m)+"</span>":"")+(note?" <span class='"+(cu.sel<0 ? "bad" : "sub")+"'>"+note+"</span>":"")+"</td><td><button data-matewith='"+st.name+"'>種付け</button></td></tr>";
     }
     html += "</table>";
@@ -9363,8 +9522,11 @@ function progenyOf(h){
   }
   return (ix.bySire.get(h.name) || []).slice();
 }
+function soldProgenyOf(h){
+  return (S.soldHorses || []).filter(sd => h.sex === "牝" ? (sd.damId != null && sd.damId === h.id) : sd.sire === h.name);
+}
 function repProgeny(h){
-  const kids = progenyOf(h); if(!kids.length) return null;
+  const kids = progenyOf(h).concat(soldProgenyOf(h)); if(!kids.length) return null;
   const derby = kids.filter(k => hasDerbyWin(k));
   const pool = derby.length ? derby : kids;
   return [...pool].sort((a, b) => (b.earnings || 0) - (a.earnings || 0))[0];
@@ -9375,12 +9537,12 @@ function progenyAggOf(h){
   for(const k of progenyOf(h)) add((k.results ? k.results.length : 0) + (k.preStarts || 0), k.wins || 0, k.earnings || 0, gradedWinCount(k) > 0, g1WinCount(k) > 0);
   for(const sd of (S.soldHorses || [])){
     const mine = h.sex === "牝" ? (sd.damId != null && sd.damId === h.id) : sd.sire === h.name;
-    if(mine) add(sd.starts || 0, sd.wins || 0, sd.earnings || 0, false, false);
+    if(mine) add(sd.starts || 0, sd.wins || 0, sd.earnings || 0, (sd.gradedWins || 0) > 0, (sd.g1Wins || 0) > 0);
   }
   return a;
 }
 function progenyRecordHtml(h){
-  const kids = progenyOf(h);
+  const kids = progenyOf(h).concat(soldProgenyOf(h));
   if(!kids.length) return "";
   const a = progenyAggOf(h);
   const rp = repProgeny(h);
@@ -9388,7 +9550,7 @@ function progenyRecordHtml(h){
   const rows = kids.map(k => "<tr><td><span class='horse-link' data-horse='" + k.id + "'>" + k.name + "</span>" + talentBadgeHtml(k) + (k.unnamed ? " <span class='sub'>（仮名）</span>" : "") + (rp && k.id === rp.id ? " <span class='ok'>代表産駒</span>" : "") + "</td><td>" + k.sex + "</td><td>" + k.birthYear + "年生</td><td>" + (h.sex === "牝" ? (k.sire || "―") : (k.dam || "―")) + "</td><td>" + (k.results ? k.results.length : 0) + "戦" + (k.wins || 0) + "勝</td><td>" + man(k.earnings || 0) + "</td><td>" + statusJa(k) + "</td></tr>").join("");
   return "<h3>🌸 繁殖成績</h3>"
     + "<div>産駒 " + a.foals + "頭／出走 " + a.runners + "頭／勝ち馬 " + a.winners + "頭（" + a.wins + "勝）" + (a.gradedWinners ? "／" + topGradeWinnerText(kids) : "") + "／産駒通算 " + man(a.earnings) + "</div>"
-    + (rp ? "<div>代表産駒：<span class='horse-link' data-horse='" + rp.id + "'>" + rp.name + "</span>（" + (rp.results ? rp.results.length : 0) + "戦" + (rp.wins || 0) + "勝／" + man(rp.earnings || 0) + (hasDerbyWin(rp) ? "／日本ダービー勝ち" : "") + "）</div>" : "")
+    + (rp ? "<div>代表産駒：<span class='horse-link' data-horse='" + rp.id + "'>" + rp.name + "</span>（" + (rp.results ? rp.results.length + (rp.preStarts || 0) : (rp.starts || 0)) + "戦" + (rp.wins || 0) + "勝／" + man(rp.earnings || 0) + (hasDerbyWin(rp) ? "／日本ダービー勝ち" : "") + "）</div>" : "")
     + (h.studBook && h.sex === "牡" ? "<div>外種付け（" + h.studBook.year + "年）：よその牝馬 " + h.studBook.mares + "頭 × " + man(h.studBook.fee) + " ＝ " + man(h.studBook.income) + "（料金ランク " + h.studBook.grade + "）</div>" : "")
     + "<table><tr><th>馬名</th><th>性</th><th>世代</th><th>" + (h.sex === "牝" ? "父" : "母") + "</th><th>成績</th><th>獲得賞金</th><th>現況</th></tr>" + rows + "</table>";
 }
@@ -9678,7 +9840,7 @@ function viewManual(){
   h += sec("🤖 自動出走とローテーション",
     "自動出走をONにした馬は、適性・クラス・体調を見て毎週自動でレースに登録されます。自動の登録は通常の登録と同じで、出走登録タブから取り消せます。<br><b>レベル適合</b>：自動出走は、馬の「今のレベル」とレースのレベルが近いレースを優先します（差が0〜1のレースが最優先で、差が開くほど後回しになります）。今のレベルは、実績レベル・能力レベル・実績の下限のうち最も高いもので決まります。<br>・実績レベル：直近のオープン以上の出走の格が土台です。その格で勝てば1つ上、6着以下が2回続くと1つ下になります<br>・能力レベル：3歳5月までだけ数えます。能力（スピード・スタミナ・根性の平均）が74以上でG1級、70以上でG2級、66以上でG3級、64以上でリステッド級まで届き、実績を飛び越えて上の格に挑戦できます<br>・実績の下限：重賞を勝った馬には下限があります（G1勝ちでレベル9、G2勝ちで7、G3勝ちで5）。下限はピークを過ぎて1年たつと外れます。大敗が続いても自分の主戦場は閉ざされないため、G2で勝ってG1に挑戦し、戻ってくる往復も成立します<br>レベルより上の格のレース（格上挑戦）には、レーティング（無ければ能力からの換算）が挑戦先の格の帯の下限（G1級112・G2級102・G3級96・リステッド90）から15点以内（世代限定戦は20点以内）に届いている馬だけが入ります。格上挑戦で6着以下に終わると、古馬戦への格上挑戦が止まります（5着以内なら止まりません。世代限定戦への挑戦では止まらず、止まっている間も世代限定戦への挑戦はできます）。止まった後は、挑戦した格から2つ下までの格のレースで3着以内に入ると外れます。レベルを超える古馬重賞には自動で入らないため、力の足りない馬がG1に出続けることはありません（手動登録・指定は従来どおりです）。世代限定重賞の候補は、1勝以上で方針が慎重でない馬です。出走できるかどうかは出走ラインと賞金順の選出で決まります。<br><b>G1リザーブ</b>：レベル8以上の馬は、年内に残っている適性内のG1全部のぶんの出走枠を確保するように、G1以外のレースを間引きます（年間上限7戦の中で数えます。G1自身は枠の確保では止まりません）。地域レース・無制限の海外遠征・クラシック目標の馬には適用されません。<br><b>温存と格の地板</b>：近くに格の高いレースが控えているときは、レベルの離れたレースを避けて温存します（レベルの近いレースは前哨戦として使えます）。また、勝った最も格の高いレースから見て1つ下までのレースにしか入りません（今のレベルが下がっている馬は、そのレベルに合わせて下のレースにも入れます）。<br><b>間隔と走数</b>：重賞・リステッドは前走から中2週以上、一般レースは馬ごとの出走間隔（既定は中8週）を守ります。年の残り期間に走数を均等に配分し、年6戦を目標に最大7戦まで走ります。<br><b>クラシック目標</b>：3歳の芝馬（芝適性がダートに劣らず、距離の上限が1600m以上）にはクラシック目標が付きます。牡馬・せん馬は皐月賞・日本ダービー・菊花賞、牝馬は桜花賞・オークス・秋華賞が目標です。目標が残っている間は、目標レースとその前哨戦・ステップレースだけが候補になります（芝のみで、目標との間隔を空けます）。脚を取りこぼすと次の脚へ組み直し、最後の脚が終わると通常の自動出走に戻ります。目標レースの距離は適性から±400mまで認めます（距離の許容設定とは別です）。<br><b>距離の許容</b>：適性距離の前後をどこまで候補にするかを、しない／±200m／±400mから選べます（既定は±200m。馬ごと・全体の既定で選べます）。他牧場の馬も牧場の既定に従います。許容で届くレースは、適性内のレースより後回しになります。<br><b>馬場</b>：自動出走の対象は「いい方の馬場」です（「馬場適性」の節参照）。前走と違う馬場のレースは少し後回しになるので、芝・ダートを行き来するローテにはなりにくくなっています。<br><b>方針</b>：積極／慎重から選べます。積極は通常どおり挑戦します。慎重は、格上挑戦と世代限定重賞への挑戦を自動では行いません（自分のレベルに合ったレースには出ます）。<br><b>ローテーション</b>：ローテーションは「どのレースに出すか」の指定です。指定した馬は指定レースにだけ自動登録され、毎年繰り返されます（各馬のページから設定）。指定したレースには必ず出走できます（出走枠が広がります）。指定がある馬は自動出走の対象外になりますが、手動登録はいつでも可能で、指定以外のレースにも出走できます。指定には「1回限り」も選べます（直近の開催1回だけで、終わると自動で外れます）。<br>重賞を勝つと、翌年の同じレース・三冠の残りの脚・トライアルの本番などに「優先候補」が付きます。候補は固定の指定ではなく、開催週にその時の適性（調教で伸びた分も含みます）・レベル・間隔・疲労で改めて判断され、自動出走の中で優先されます。週を過ぎると消えます。トライアル（弥生賞→皐月賞、青葉賞→日本ダービー、ヒヤシンスS→UAEダービーなど）を勝つと本番の優先候補が付きます。海外の本番は適性内に加えて通算賞金1億円以上の馬だけが対象ですが、サウジダービーとUAEダービーは OP・リステッド・Jpn重賞の勝ちで候補が付きます。<br>海外遠征は馬ごとの遠征方針（消極的／普通／積極的／無制限、おまかせは自動判定）で自動化の範囲が変わり、既定では手動のみです。<br>未出走馬は新馬戦を優先して選びます。デビューできる時期は成長型でずれます（早い馬は6月、晩成は12月〜3歳の年明け。各馬のページに表示）。他牧場の馬も同じ時期にデビューします。<br>特性「故障しやすい」の馬は故障率が通常の約2倍です。一括設定の「故障リスク高の馬（自動出走）」を「間隔を広げる」にすると、一般レースは最低中8週・年間目標4戦になります（障害のみ自動出走の馬も間隔+4週）。重賞の下限（中2週）は変わりません。自動調教がONのときは、疲労が50以上になった馬は自動で休養に入り、20以下で調教に戻ります。");
   h += sec("💕 繁殖と配合",
-    "種付けは2〜6月だけ。繁殖牝馬は4〜16歳が対象で、受胎率は9歳まで85%、その後下がって16歳で45%です（素質「仔出しの良さ」は+10pt、分娩舎は12歳以上でレベルごとに+2pt、上限95%）。出産のリスクは14歳から上がります（14歳8%・15歳14%・16歳22%・17歳30%）。リスクが当たると仔を失うか、繁殖を引退します（両方のこともあります）。死亡はありません。子は年始に生まれます。自動種付けは2月と4月の初めに、まだ種付けしていない繁殖牝馬へまとめて行われます（手動の種付けが優先されます）。<br>配合の相性は、父母の馬場適性の一致と距離適性の重なりで決まります。産駒の距離適性は父母と母父から、馬場適性は父母の組み合わせで決まります（「適性」「馬場適性」の節参照）。種牡馬は世代交代していき（引退年齢は個体ごとに決まっていて、産駒が活躍すると延長されます）、引退した分は架空の新種牡馬が補充されます。資金10億円以下の間は、3,000万円級の種付けが1シーズン1頭まで、1,500万円級が2頭までです。海外種牡馬は資金15億円を超えると使えます。繁殖牝馬の購入は資金10億円からです。<br><b>クロス</b>：父母の5代以内の共通祖先パス全件から区分が決まります。区分ごとに配合ランク点・故障率・受胎率・選定補正が決まります。5代以内に共通祖先が無い配合は5代OBです。タフガイは故障率だけ1段軽くなります。配合画面の候補一覧と馬のページに区分が表示され、血統にはクロスが近い順に4つまで表示されます（残りは「ほか」と出ます）。3×4／4×3のクロスは「奇跡の血量」と表示されます。<br><b>継承性</b>：種牡馬には A〜C の「継承性」があり、産駒の能力の振れ幅を決めます。A は振れ幅が小さく、仔が父母の中心の近くに固まります。C は振れ幅が大きく、中心から大きく外れた大物も凡馬も出ます（中央に寄る性質自体は変わりません）。想定外の名馬は、幅の広い種牡馬の仔から生まれてきます。継承性は種牡馬の一覧と詳細で見られます。自家製種牡馬の継承性は、種牡馬入りのときに父の段階を中心とした抽選で決まります。メルトスイートだけは例外で、継承性は G——最もバラバラに振れます。<br>継承性は距離と馬場にも効きます。継承性が高いほど産駒の適性は父母の適性の範囲に収まり、低いほどズレます。ただし、どの種牡馬からも低い確率で「外の山」——父母の適性から大きく外れた産駒が生まれます（A5%・B10%・C15%・G40%）。A の種牡馬からでも、1600m中心の配合から 2500m がベストの仔が生まれることがあります。G は段違いで、適性が大きく外れる産駒がかなりの割合で生まれます。");
+    "種付けは2〜6月だけ。繁殖牝馬は4〜16歳が対象で、受胎率は9歳まで85%、その後下がって16歳で45%です（素質「仔出しの良さ」は+10pt、分娩舎は12歳以上でレベルごとに+2pt、上限95%）。出産のリスクは14歳から上がります（14歳8%・15歳14%・16歳22%・17歳30%）。リスクが当たると仔を失うか、繁殖を引退します（両方のこともあります）。死亡はありません。子は年始に生まれます。自動種付けは2月と4月の初めに、まだ種付けしていない繁殖牝馬へまとめて行われます（手動の種付けが優先されます）。<br>配合の相性は、父母の馬場適性の一致と距離適性の重なりで決まります。産駒の距離適性は父母と母父から、馬場適性は父母の組み合わせで決まります（「適性」「馬場適性」の節参照）。種牡馬は世代交代していき（引退年齢は個体ごとに決まっていて、産駒が活躍すると延長されます）、引退した分は架空の新種牡馬が補充されます。資金10億円以下の間は、3,000万円級の種付けが1シーズン1頭まで、1,500万円級が2頭までです。海外種牡馬は資金15億円を超えると使えます。繁殖牝馬の購入は資金10億円からです。<br><b>クロス</b>：父母の5代以内の共通祖先から区分が決まります。近い共通祖先が成立している場合、その祖先より上の世代の重なりは同じ血の重なりとして重ねて数えません。区分ごとに配合ランク点・故障率・受胎率・選定補正が決まります。5代以内に共通祖先が無い配合は5代OBです。タフガイは故障率だけ1段軽くなります。配合画面の候補一覧と馬のページに区分が表示され、血統にはクロスが近い順に4つまで表示されます（残りは「ほか」と出ます）。3×4／4×3のクロスは「奇跡の血量」と表示されます。<br><b>継承性</b>：種牡馬には A〜C の「継承性」があり、産駒の能力の振れ幅を決めます。A は振れ幅が小さく、仔が父母の中心の近くに固まります。C は振れ幅が大きく、中心から大きく外れた大物も凡馬も出ます（中央に寄る性質自体は変わりません）。想定外の名馬は、幅の広い種牡馬の仔から生まれてきます。継承性は種牡馬の一覧と詳細で見られます。自家製種牡馬の継承性は、種牡馬入りのときに父の段階を中心とした抽選で決まります。メルトスイートだけは例外で、継承性は G——最もバラバラに振れます。<br>継承性は距離と馬場にも効きます。継承性が高いほど産駒の適性は父母の適性の範囲に収まり、低いほどズレます。ただし、どの種牡馬からも低い確率で「外の山」——父母の適性から大きく外れた産駒が生まれます（A5%・B10%・C15%・G40%）。A の種牡馬からでも、1600m中心の配合から 2500m がベストの仔が生まれることがあります。G は段違いで、適性が大きく外れる産駒がかなりの割合で生まれます。");
   h += sec("🌳 系統と牝系",
     "父系の系統特性（早熟寄り・スタミナ寄りなど）は言葉だけで表示され、配合に薄く影響します（母父は半分の効き）。<br>牝系は牝馬の子孫の広がりで育ちます。直仔5頭以上・子孫25頭以上・ポイント50以上で「候補」になります。ポイントは子孫の重賞勝ち馬を世代で重み付けしたもので（直仔1点・孫2点・曾孫以降3点、G1勝ち馬は2倍）、1頭は1回だけ数えます。年末時点で「3世代が同時に生きていて、直近25年の子孫にG1勝ち馬1頭と重賞勝ち馬2頭がいる」か、「重賞勝ち馬が出た世代が3つ以上ある」と「○○系」として成立します。成立した称号は消えませんが、繁殖牝馬が1頭以下で現役馬（現役・仔馬・1歳馬）が2頭以下の状態が10年続くと「衰退中」と表示されます。繁殖を続けられる牝馬がいなくなった成立牝系は「閉じた」扱いになり、閉じてから50年経つと系統図から外れます。血統タブで牝系の広がりが見られます。<br>牡馬の分家（子系統）：産駒からGI・JpnI・海外G1・J-GIの勝ち馬が3頭出た種牡馬は、自分の系統（○○系）を立てます（他牧場で走る産駒の勝ちも数えます）。分家にはファウンダーの競走特性から決まる「色」が最大2つ付き（強い特性だけが付きます。弱さが付くのは能力の特性だけです）、配合では大系統の色に代わって一番近い分家の色が効きます（母父側は半分）。分家の下に分家が増えると親系統・祖系統・大系統へ格が上がりますが、色の強さは変わりません。その系統の牡馬の産駒（若馬・現役・供用中の種牡馬）が途絶えた分家は消滅します（産駒が戻れば復活します）。消滅から50年経つと系統図に出なくなります（記録自体は残ります）。大系統（○○系）の判定は、馬が生まれた時に父の系統を引き継ぐ形で記録されます。血統タブの「牡馬系統」で見られます。なお、サンデーサイレンス系5・キングマンボ系3・ロベルト系2の10系統は、ゲーム開始時点から成立済みとして置かれています。<br>メルトスイートとカルストンライトオを組み合わせると...？");
   h += sec("🏇 騎手",
@@ -9824,7 +9986,7 @@ if(!PEDIGREE_LINES["モンズーン"]) PEDIGREE_LINES["モンズーン"] = "ケ�
 if(!PEDIGREE_LINES["ミスワキ"]) PEDIGREE_LINES["ミスワキ"] = "ミスタープロスペクター";
 /* 種牡馬の母系（v0.43）：母→{父=母父, 母=母母}、母母→{父=母母父} を引けるようにする */
 const PEDIGREE_DAMS = {};
-for(const st of DATA.stallions){ if(st.dam){ if(!PEDIGREE_DAMS[st.dam]) PEDIGREE_DAMS[st.dam] = { sire: st.bms||null, dam: st.grandam||null }; if(st.grandam && !PEDIGREE_DAMS[st.grandam]) PEDIGREE_DAMS[st.grandam] = { sire: st.gbms||null, dam: null }; } }
+for(const st of DATA.stallions){ if(st.dam){ if(!PEDIGREE_DAMS[st.dam]) PEDIGREE_DAMS[st.dam] = { sire: st.bms||null, dam: st.grandam||null }; if(st.grandam && !PEDIGREE_DAMS[st.grandam]) PEDIGREE_DAMS[st.grandam] = { sire: st.gbms||null, dam: st.ggdam||null }; if(st.ggdam && !PEDIGREE_DAMS[st.ggdam]) PEDIGREE_DAMS[st.ggdam] = { sire: st.ggbms||null, dam: st.gggdam||null }; if(st.gggdam && !PEDIGREE_DAMS[st.gggdam]) PEDIGREE_DAMS[st.gggdam] = { sire: st.gggbms||null, dam: st.ggggdam||null }; } }
 /* 血統表用：名前から父母を引く。所有馬→種牡馬ロスター→セール牝馬の母・母母→種牡馬の母系→牡馬系ラインの順 */
 /* ================= 性能：名前・ID索引（v7.6） =================
    牧場が千年規模になると「全頭走査×頭数」の二乗コストが支配的になる（実測：血統タブ
@@ -9833,7 +9995,7 @@ for(const st of DATA.stallions){ if(st.dam){ if(!PEDIGREE_DAMS[st.dam]) PEDIGREE
    版数（_resVer）も集計キャッシュの鍵に含める。読み込み時は normalizeLoaded で無効化する */
 let _idx = null, _idxKey = "", _resVer = 0, _linesCache = null, _kidsCache = null;
 function _resultsCount(){ let n = 0; for(const h of S.horses) n += h.results ? h.results.length : 0; return n; }
-function _structKey(){ return S.horses.length + "/" + S.stallions.length + "/" + (S.soldHorses || []).length + "/" + (S.salePool || []).length + "/" + (S.candidates || []).length; }
+function _structKey(){ return S.horses.length + "/" + S.stallions.length + "/" + (S.soldHorses || []).length + "/" + (S.salePool || []).length + "/" + (S.candidates || []).length + "/" + (S.rivalHorses || []).length + "/" + (S.rivalMares || []).length + "/" + (S.marePool || []).length + "/" + (S.giftQueue || []).length + "/" + (S.auctionPool || []).length + "/" + (S.lineStubs || []).length + "/" + _pedVer; }
 function invalidateIdx(){ _idx = null; _linesCache = null; _kidsCache = null; }
 function horseIdx(){
   const key = _structKey();
@@ -9855,9 +10017,13 @@ function horseIdx(){
   for(const st of S.stallions){
     if(st.name && !person.has(st.name)) person.set(st.name, { sire: st.sire || null, dam: st.dam || null });
   }
-  for(const x of (S.horses || []).concat(S.salePool || [], S.candidates || [])){
-    if(x.dam && !person.has(x.dam)) person.set(x.dam, { sire: x.bms || null, dam: x.grandam || null });
-    if(x.grandam && !person.has(x.grandam)) person.set(x.grandam, { sire: x.gbms || null, dam: null });
+  const personSet = (name, sire, dam) => { if(!name) return; const cur = person.get(name); if(!cur) person.set(name, { sire: sire || null, dam: dam || null }); else { if(!cur.sire && sire) cur.sire = sire; if(!cur.dam && dam) cur.dam = dam; } };
+  for(const x of (S.horses || []).concat(S.salePool || [], S.candidates || [], S.giftQueue || [], S.auctionPool || [], S.rivalHorses || [], S.rivalMares || [], S.marePool || [], S.soldHorses || [], S.lineStubs || [], S.stallions || [])){
+    if(x.name && (x.sire || x.dam)) personSet(x.name, x.sire, x.dam);
+    if(x.dam) personSet(x.dam, x.bms, x.grandam);
+    if(x.grandam) personSet(x.grandam, x.gbms, x.ggdam);
+    if(x.ggdam) personSet(x.ggdam, x.ggbms, x.gggdam);
+    if(x.gggdam) personSet(x.gggdam, x.gggbms, x.ggggdam);
   }
   for(const r of (S.soldHorses || [])){
     if(r.sex === "牝"){
@@ -9944,7 +10110,7 @@ function sireChainOf(name, depth){
     if(t.bms===name && t.bmsLine){ for(const n of t.bmsLine) push(n); return chain; }
     if(t.gbms===name && t.gbmsLine){ for(const n of t.gbmsLine) push(n); return chain; }
   }
-  const asHorse = (typeof S!=="undefined" && S && S.horses) ? S.horses.find(x=>x.name===name) : null;
+  const asHorse = (typeof S!=="undefined" && S) ? (S.horses || []).concat(S.rivalHorses || [], S.soldHorses || [], S.lineStubs || []).find(x=>x.name===name && x.sire) : null;
   if(asHorse && asHorse.sire && depth < 10){ for(const n of sireChainOf(asHorse.sire, depth+1)) push(n); return chain; }
   let cur = name;
   for(let i=0;i<16;i++){ const nx = PEDIGREE_LINES[cur]; if(!nx || seen.has(nx)) break; push(nx); cur = nx; }
@@ -10129,7 +10295,7 @@ function nickYearEnd(){
 /* 配合時の+2対象：個体ニックス優先、次に初期ニックス（セーブ別ランダム・初回に決定して固定） */
 function nickPlusStatFor(st, mare){
   if(S.nicks && S.nicks[nickKeyOf(st.name, mare.sire)]) return S.nicks[nickKeyOf(st.name, mare.sire)].stat;
-  const lk = stallionMajorLine(st) + "|" + majorLineOfName(mare.sire);
+  const lk = stallionMajorLine(st) + "|" + resolveMajorOfName(mare.sire);
   if(LINE_NICKS.some(nk => nk.sire + "|" + nk.bms === lk)){
     if(!S.lineNickStat) S.lineNickStat = {};
     if(!S.lineNickStat[lk]) S.lineNickStat[lk] = nickRandomStat();
@@ -10973,15 +11139,18 @@ function retireColtCore(h, toStud){
        母系も可能な範囲で埋め、血統表と母父ラインが引けるようにする */
     const damH = damHorseOf(h);
     const hbBms = damH ? (damH.sire || null) : (h.bms || null);
-    const hbGrandam = damH ? (damH.dam || h.grandam || null) : (h.grandam || null); /* 外部由来でも母母を保持する */
-    const hbGbms = damH ? (damH.gbms || h.gbms || null) : (h.gbms || null); /* 外部由来でも母母父を保持する */
+    const hbGrandam = (damH && damH.dam) || h.grandam || null; /* 母母：母の母。外部由来でも本人が持つ母母を落とさない */
+    const hbGbms = (damH && damH.bms) || h.gbms || null; /* 母母父：母の父（母の母母父ではない。1世代ずれの修正） */
+    const hbGgdam = (damH && damH.grandam) || h.ggdam || null; /* 母母母：母の母母 */
+    const hbGgbms = (damH && damH.gbms) || h.ggbms || null; /* 母母母父：母の母母父 */
+    const hbGggdam = (damH && damH.ggdam) || h.gggdam || null; const hbGggbms = (damH && damH.ggbms) || h.gggbms || null; const hbGgggdam = (damH && damH.gggdam) || h.ggggdam || null;
     const sireGrade78 = (()=>{ const sr = S.stallions.find(x=>x.name===h.sire); return sr ? inheritOf(sr) : inheritOf({ name: h.sire || "" }); })(); /* v7.8：継承性の抽選は父の段階が中心 */
     const hbOwnBr = branchByFounder(h.name); /* 項目314：本人がファウンダーなら自分の分家、でなければ父から受け継いだ所属 */
     const hbDist = (()=>{ let d0 = h.distMin, d1 = bornDistMaxOf(h); if(d1 - d0 > 2000){ const cW = (d0 + d1) / 2; d0 = Math.max(1000, Math.round((cW - 1000) / 50) * 50); d1 = d0 + 2000; if(d1 > 3600){ d1 = 3600; d0 = 1600; } if(d0 > 2200) d0 = 2200; } return [d0, d1]; })(); /* 2026-12-16 オーナー決定：自家製種牡馬の帯幅は2000m以下（中心を保つ） */
-    S.stallions.push({name:h.name, sire:h.sire, dam:h.dam, bms:hbBms, grandam:hbGrandam, gbms:hbGbms, pace: paceOf(h), aff: copyPlain(h.aff) || genAffinities(h), traits: copyPlain(h.traits), temp: h.temp, quirk: h.quirk || null, talent: h.talent || null, coat: h.coat || randomCoat(), _ml: majorLineOfHorse(h), _br: hbOwnBr ? hbOwnBr.id : branchIdOfHorse(h), /* v3.8：種牡馬入り時に仕上がりの個体差も引き継ぐ／項目313・314：系統と分家の所属は馬から引き継ぐ */
+    S.stallions.push({name:h.name, sire:h.sire, dam:h.dam, bms:hbBms, grandam:hbGrandam, gbms:hbGbms, ggdam:hbGgdam, ggbms:hbGgbms, gggdam:hbGggdam, gggbms:hbGggbms, ggggdam:hbGgggdam, pace: paceOf(h), aff: copyPlain(h.aff) || genAffinities(h), traits: copyPlain(h.traits), temp: h.temp, quirk: h.quirk || null, talent: h.talent || null, coat: h.coat || randomCoat(), _ml: majorLineOfHorse(h), _br: hbOwnBr ? hbOwnBr.id : branchIdOfHorse(h), /* v3.8：種牡馬入り時に仕上がりの個体差も引き継ぐ／項目313・314：系統と分家の所属は馬から引き継ぐ */
       bmsLine: hbBms ? sireChainOf(hbBms).slice(0,3) : [],
       region:"domestic", surface:h.surface, surfT: bornSurfMarkOf(h, "芝"), surfD: bornSurfMarkOf(h, "ダート"), dist:hbDist, growth:h.growth, gtype:gtypeOf(h), inherit: rollInherit(sireGrade78), distFactor: h.distFactor !== undefined ? h.distFactor : distFactorByBand(hbDist[0], hbDist[1]), fee_tier: homebredFeeTier(h), fresh:true, jizoku: !!h.jizoku, /* v3.9：馬場適性マークも引き継ぐ／v7.2：調教で広げた適性は引き継がないため生まれつきの値で作る */
-      birthYear:h.birthYear, retireAge:(S.year - h.birthYear) + 19, retired:false, fictional:false, studStart:S.year, pow: powGrade(h.pow != null ? h.pow : 70)}); /* v8.0：パワーのグレードも引き継ぐ */
+      weight: h.matureWeight != null ? h.matureWeight : null, genSpd: h.spd != null ? h.spd : null, genSta: h.sta != null ? h.sta : null, genGut: h.gut != null ? h.gut : null, genPow: h.pow != null ? h.pow : null, genTemp: h.temp != null ? h.temp : null, traits: h.traits ? copyPlain(h.traits) : null, temp: h.temp != null ? h.temp : null, quirk: h.quirk || null, talent: h.talent || null, birthYear:h.birthYear, retireAge:(S.year - h.birthYear) + 19, retired:false, fictional:false, studStart:S.year, pow: powGrade(h.pow != null ? h.pow : 70)}); /* v8.0：パワーのグレードも引き継ぐ */
     topic("✨ "+h.name+" が種牡馬入りしました");
   }
   checkHofMilestone(h);
@@ -11131,8 +11300,8 @@ function sellHorseCore(h, price){
   S.horses = S.horses.filter(x=>x.id!==h.id);
   /* 世界構想（オーナー決定 2026-12-03）：売却された繁殖牝馬は消えず、データを持ったまま
      牝馬セリ（11月）を待つ。セリで他牧場が買えば繁殖が続き、買われなければ記録が終わる */
-  if(wasBrood) (S.marePool = S.marePool || []).push({ id: h.id, name: h.name, birthYear: h.birthYear, sire: h.sire || null, dam: h.dam || null, damId: h.damId || null, bms: h.bms || null, grandam: h.grandam || null, gbms: h.gbms || null, pregnant: h.pregnant || null, soldYear: S.year, g1Wins: h.g1Wins || 0, gradedWins: h.gradedWins || 0, winGrades: gradeWinCountsOfResults(h.results),
-    distMin: h.distMin != null ? h.distMin : null, distMax: h.distMax != null ? h.distMax : null, distFactor: h.distFactor !== undefined ? h.distFactor : distFactorByBand(h.distMin, bornDistMaxOf(h)),
+  if(wasBrood) (S.marePool = S.marePool || []).push({ id: h.id, name: h.name, birthYear: h.birthYear, sire: h.sire || null, dam: h.dam || null, damId: h.damId || null, ...damLineFields(h), pregnant: h.pregnant || null, soldYear: S.year, g1Wins: g1WinCount(h), gradedWins: gradedWinCount(h), winGrades: gradeWinCountsOfResults(h.results),
+    distMin: h.distMin != null ? h.distMin : null, distMax: bornDistMaxOf(h), distFactor: h.distFactor !== undefined ? h.distFactor : distFactorByBand(h.distMin, bornDistMaxOf(h)),
     surface: h.surface, surfT: bornSurfMarkOf(h, "芝"), surfD: bornSurfMarkOf(h, "ダート"), growth: h.growth, gtype: gtypeOf(h),
     spd: h.spd, sta: h.sta, gut: h.gut, pow: h.pow, temp: h.temp, quirk: h.quirk || null, talent: h.talent || null, pace: paceOf(h), jizoku: !!h.jizoku, coat: h.coat || null, matureWeight: h.matureWeight || null,
     aff: copyPlain(h.aff), traits: copyPlain(h.traits) }); /* 距離帯・距離因子・馬特性・母方血統・母側材料を移行先へ保存する（受胎中でも他牧場では空胎として扱う従来形は変えない） */
@@ -11392,12 +11561,12 @@ function openRetireQueue(){
     + "<div class='flex' style='margin-top:10px;'>";
   if(h.sex === "牡"){
     html += "<button data-rq='stud'>種牡馬として引退する</button>"; /* v8.0：どの牡馬でも選べる（自動引退の判定は従来どおり資格制） */
-    html += "<button data-rq='plain' class='ghost'>引退馬として残る</button><button data-rq='sell' class='ghost'>売却して引退する（" + man(careerSalePrice(h)) + "）</button>";
+    h._rqSellPrice = careerSalePrice(h); html += "<button data-rq='plain' class='ghost'>引退馬として残る</button><button data-rq='sell' class='ghost'>売却して引退する（" + man(h._rqSellPrice) + "）</button>";
   } else {
     html += mareCapReached()
       ? "<span class='sub'>繁殖牝馬は上限の" + mareLimitOf() + "頭に達しているため、繁殖入りはできません</span>"
       : "<button data-rq='brood'>繁殖牝馬として引退する</button>";
-    html += "<button data-rq='sell' class='ghost'>売却して引退する（" + man(careerSalePrice(h)) + "）</button>";
+    h._rqSellPrice = careerSalePrice(h); html += "<button data-rq='sell' class='ghost'>売却して引退する（" + man(h._rqSellPrice) + "）</button>";
   }
   if(!forced) html += "<button data-rq='defer' class='ghost'>まだ走らせる</button>";
   html += "</div>";
@@ -11410,7 +11579,7 @@ function retireQueueAct(h, act){
   else if(act === "plain") retireColtCore(h, false);
   else if(act === "brood"){ retireFillyToBrood(h); topic(h.name + " が繁殖入りしました"); }
   else if(act === "sell"){
-    const price = careerSalePrice(h);
+    const price = h._rqSellPrice != null ? h._rqSellPrice : careerSalePrice(h); delete h._rqSellPrice;
     sellHorseCore(h, price);
     topic("💴 " + h.name + " を引退・売却しました（" + man(price) + "）");
   }
