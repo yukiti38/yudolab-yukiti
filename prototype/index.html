@@ -614,7 +614,23 @@ function farmFoalName(){
   while(used.has(n) && c < 100){ n = base.slice(0, 8) + c; c++; }
   return n;
 }
+/* 読み込み時の一括補完（normalizeLoaded）中だけ、名前の使用済み集合と血統索引を
+   使い回す。補完対象が千頭を超えると、1頭ごとに全頭走査・索引再構築を繰り返す
+   二乗コストで起動直後に画面が固まるため（2026-12-31）。一括補完の間に出した
+   名前は集合へ足し続けるので、重複回避の効き方は通常時と同じ */
+let _bulkFillDepth = 0;
+let _bulkNameUsed = null;
+let _bulkPedDirty = false;
 function foalName(){
+  if(_bulkFillDepth > 0 && _bulkNameUsed){
+    const used = _bulkNameUsed;
+    for(let i=0;i<60;i++){ const f = pick(FOAL_FRONTS), b = pick(FOAL_BACKS); if(!namePairValid(f, b)) continue; const n = f+b; if(n.length <= 9 && !used.has(n)){ used.add(n); return n; } }
+    for(const a of FOAL_FRONTS) for(const b of FOAL_BACKS){ if(!namePairValid(a, b)) continue; const n = a+b; if(n.length <= 9 && !used.has(n)){ used.add(n); return n; } }
+    let k = 2; const base = FOAL_FRONTS[0]+FOAL_BACKS[0];
+    while(used.has(base+k)) k++;
+    used.add(base+k);
+    return base+k;
+  }
   const used = new Set();
   if(typeof S !== "undefined" && S){
     for(const h of S.horses || []){ used.add(h.name); if(h.dam) used.add(h.dam); if(h.grandam) used.add(h.grandam); if(h.ggdam) used.add(h.ggdam); if(h.gggdam) used.add(h.gggdam); if(h.ggggdam) used.add(h.ggggdam); }
@@ -625,11 +641,13 @@ function foalName(){
     for(const h of (S.rivalHorses || []).concat(S.rivalMares || [], S.marePool || [], S.auctionPool || [])){ used.add(h.name); if(h.dam) used.add(h.dam); if(h.grandam) used.add(h.grandam); if(h.ggdam) used.add(h.ggdam); if(h.gggdam) used.add(h.gggdam); if(h.ggggdam) used.add(h.ggggdam); } /* v2.1：他牧場の現役馬とも重複させない（オーナー決定 2026-12-09） */
     for(const r of S.soldHorses || []) if(soldHof(r)) used.add(r.name); /* v2.1：売却済みの殿堂馬とも重複させない */
   }
-  for(let i=0;i<60;i++){ const f = pick(FOAL_FRONTS), b = pick(FOAL_BACKS); if(!namePairValid(f, b)) continue; const n = f+b; if(n.length <= 9 && !used.has(n)) return n; }
-  for(const a of FOAL_FRONTS) for(const b of FOAL_BACKS){ if(!namePairValid(a, b)) continue; const n = a+b; if(n.length <= 9 && !used.has(n)) return n; }
+  if(_bulkFillDepth > 0) _bulkNameUsed = used; /* 一括補完中はこの集合を使い回す */
+  const done = n => { if(_bulkFillDepth > 0) used.add(n); return n; };
+  for(let i=0;i<60;i++){ const f = pick(FOAL_FRONTS), b = pick(FOAL_BACKS); if(!namePairValid(f, b)) continue; const n = f+b; if(n.length <= 9 && !used.has(n)) return done(n); }
+  for(const a of FOAL_FRONTS) for(const b of FOAL_BACKS){ if(!namePairValid(a, b)) continue; const n = a+b; if(n.length <= 9 && !used.has(n)) return done(n); }
   let k = 2; const base = FOAL_FRONTS[0]+FOAL_BACKS[0];
   while(used.has(base+k)) k++;
-  return base+k;
+  return done(base+k);
 }
  /* v0.50 新スケール */
 function newHorse(o){
@@ -683,7 +701,7 @@ function fillDamLine(x){
   if(!x.gggdam){ x.gggdam = fresh(); changed = true; }
   if(!x.gggbms){ x.gggbms = drawSire(by - 32, x.ggbms, "gggbms"); changed = true; }
   if(!x.ggggdam){ x.ggggdam = fresh(); changed = true; }
-  if(changed) _pedVer++;
+  if(changed){ if(_bulkFillDepth > 0) _bulkPedDirty = true; else _pedVer++; } /* 一括補完中は索引の版上げを最後に1回へ寄せる */
   return x;
 }
 /* 母レコードから仔へ母方を1世代ずらして引き継ぐ（母の母母＝仔の母母母、母の母母父＝仔の母母母父） */
@@ -2694,11 +2712,11 @@ try{
   if(typeof window !== "undefined" && window.addEventListener) window.addEventListener("beforeunload", () => { if(saveDirty) flushSave(); });
 }catch(e){}
 function load(){ /* localStorage からの読み込み（IndexedDB が使えない環境のフォールバック。通常の起動は boot() が担う） */
-  try{ const t = localStorage.getItem(SAVE_KEY); if(t){ S = JSON.parse(t); normalizeLoaded(); return true; } }catch(e){} return false;
+  try{ const t = localStorage.getItem(SAVE_KEY); if(t){ S = JSON.parse(t); if(normalizeLoaded()) save(); return true; } }catch(e){} return false; /* 補完したらその場で保存し、次回起動で繰り返さない */
 }
 function storageBackendLabel(){ return idbActive ? "IndexedDB（大容量）" : "localStorage（従来方式）"; }
 function saveSizeText(){ try{ const n = JSON.stringify(S).length; return "約" + (n / 1048576).toFixed(2) + "MB（" + n.toLocaleString() + "文字）"; }catch(e){ return "不明"; } }
-function applyLoadedStr(str){ S = JSON.parse(str); normalizeLoaded(); }
+function applyLoadedStr(str){ S = JSON.parse(str); return normalizeLoaded(); }
 async function boot(){
   try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist(); }catch(e){}
   if(idbSupported()){
@@ -2706,7 +2724,7 @@ async function boot(){
     if(idbDb){
       const fromIdb = await idbGet(SAVE_KEY);
       idbActive = true;
-      if(fromIdb){ try{ applyLoadedStr(fromIdb); }catch(e){ initState(); } } else initState();
+      if(fromIdb){ try{ if(applyLoadedStr(fromIdb)) save(); }catch(e){ initState(); } } else initState(); /* 補完したらその場で保存し、次回起動で繰り返さない */
       ensureParams(); render(); return;
     }
   }
@@ -2721,8 +2739,21 @@ function normalizeLoaded(){ reduceClosedDetails(); /* 項目291：閉じた馬�
   invalidateIdx(); /* v7.6：読み込みのたびに索引を作り直す */
   if(!S) return;
   initStallionRoster(); /* 既存セーブの種牡馬レコードにも pace・aff 等の不足分を補う */
-  for(const _c of [S.horses, S.salePool, S.candidates, S.giftQueue, S.auctionPool, S.rivalHorses, S.rivalMares, S.marePool, S.soldHorses, S.lineStubs]) for(const _x of (_c || [])) fillDamLine(_x); /* 母母母・母母母父の前提を既存レコードにも入れる */
-  for(const _st of (S.stallions || [])){ const _mine = (S.horses || []).find(x => x.status === "stallion" && x.name === _st.name); if(_mine) inheritDamLine(_st, _mine.damId ? damHorseOf(_mine) : null), _st.ggdam = _st.ggdam || _mine.ggdam, _st.ggbms = _st.ggbms || _mine.ggbms, fillDamLine(_st); else if(_st.fictional) fillDamLine(_st); }
+  /* 母母母・母母母父の前提を既存レコードにも入れる。一括補完の間は名前集合と
+     血統索引を使い回し、終わってから索引を作り直す（1頭ごとの全頭走査・索引
+     再構築で起動が固まるのを防ぐ）。補完が起きたら true を返し、呼び手が保存する */
+  let _damFilled = false;
+  _bulkFillDepth++;
+  try{
+    for(const _c of [S.horses, S.salePool, S.candidates, S.giftQueue, S.auctionPool, S.rivalHorses, S.rivalMares, S.marePool, S.soldHorses, S.lineStubs]) for(const _x of (_c || [])) fillDamLine(_x);
+    for(const _st of (S.stallions || [])){ const _mine = (S.horses || []).find(x => x.status === "stallion" && x.name === _st.name); if(_mine) inheritDamLine(_st, _mine.damId ? damHorseOf(_mine) : null), _st.ggdam = _st.ggdam || _mine.ggdam, _st.ggbms = _st.ggbms || _mine.ggbms, fillDamLine(_st); else if(_st.fictional) fillDamLine(_st); }
+  } finally {
+    _bulkFillDepth--;
+    if(_bulkFillDepth === 0){
+      _bulkNameUsed = null;
+      if(_bulkPedDirty){ _bulkPedDirty = false; _damFilled = true; _pedVer++; invalidateIdx(); }
+    }
+  }
   if(!S.raceWinHist) S.raceWinHist = raceWinHistSeed();
   S._skipAuto = false; /* v3.2：スキップ中フラグは読み込み時に必ず落とす（途中保存されても引き継がない） */
   delete S._majorCache; /* 項目313：系統の解決キャッシュは読み込みごとに作り直す（保存値の _ml が正） */
@@ -2735,6 +2766,7 @@ function normalizeLoaded(){ reduceClosedDetails(); /* 項目291：閉じた馬�
     for(const t of (S.figTop5 || [])){ const m = byName.get(t.name); merged.push(m ? { name: t.name, fig: m.v, y: t.y, owner: m.owner, cat: m.cat || t.cat || null } : { name: t.name, fig: Math.floor(t.fig), y: t.y, owner: t.owner, cat: t.cat || null }); if(m) byName.delete(t.name); }
     for(const [name, m] of byName) merged.push({ name, fig: m.v, y: S.year, owner: m.owner, cat: m.cat || null });
     merged.sort((a, b) => b.fig - a.fig); S.figTop5 = merged.slice(0, 5); }
+  return _damFilled;
 }
 /* ================= マイルストーン（v0.33・オーナー方針） =================
    年表にはビッグイベントだけを残す。通常のレース結果・成長メモ・スキップ記録は年表に書かない。
@@ -4998,7 +5030,7 @@ function seedRivalCareer(rh, age, taken){
   }
 }
 function capInitialRivalRatings(){
-  /* 初期生成時のレート上限115（2026-12-27確認）：2026年を通してレース後の
+  /* 初期生成時のレート上限115：2026年を通してレース後の
      保持レートを止める話ではなく、開始時点で初期生成馬に付く初期レートの話。
      基本は115まで。初期レート118以上・中距離〜長距離（適性下限1600m以上）・
      4歳以上の馬だけ、最大3頭まで118以上を残せる（必須ではなく上限。
@@ -9458,16 +9490,82 @@ function miracleCrossOf(stName, mareName){
   _miracleCrossCache.set(ck, r);
   return r;
 }
+/* 父内・母内インブリード（表示のみ）：片側の中で重なる祖先を出す。
+   配合評価・11区分・血量・選定・故障・受胎には入れない。
+   派生経路の除外は父母クロスと同じ考え方で、近い重なりの内側
+   （重なった祖先の親など、両出現ともその祖先の別出現の下にある組）は出さない。
+   同じ中間祖先の同じ出現の下にある重なりは、その中間祖先自身の内側の
+   インブリードとして残す */
+function withinInbredList(occs){
+  const byKey = {};
+  const seenRoute = new Set();
+  for(const o of occs){
+    if(!o || !o.key) continue;
+    const rk = o.key + "|" + (o.route || "");
+    if(seenRoute.has(rk)) continue;
+    seenRoute.add(rk);
+    (byKey[o.key] = byKey[o.key] || []).push(o);
+  }
+  const isDerived = (x, y) => {
+    for(let i = 0; i < x.path.length - 1; i++){
+      for(let j = 0; j < y.path.length - 1; j++){
+        if(x.path[i] && x.path[i] === y.path[j]
+          && (x.route || "").slice(0, i) !== (y.route || "").slice(0, j)) return true;
+      }
+    }
+    return false;
+  };
+  const out = [];
+  for(const key in byKey){
+    const list = byKey[key];
+    if(list.length < 2) continue;
+    const pairSet = new Set(), pairs = [];
+    for(let i = 0; i < list.length; i++){
+      for(let j = i + 1; j < list.length; j++){
+        if(isDerived(list[i], list[j])) continue;
+        const a = Math.min(list[i].gen, list[j].gen), b = Math.max(list[i].gen, list[j].gen);
+        const pk = a + "x" + b;
+        if(pairSet.has(pk)) continue;
+        pairSet.add(pk);
+        pairs.push([a, b]);
+      }
+    }
+    if(!pairs.length) continue;
+    pairs.sort((p, q) => (p[0] + p[1]) - (q[0] + q[1]) || p[0] - q[0]);
+    out.push({ name: list[0].name, key, pairs, sum: pairs[0][0] + pairs[0][1] });
+  }
+  out.sort((x, y) => x.sum - y.sum || x.name.localeCompare(y.name));
+  return out;
+}
+function withinInbredHtml(h){
+  const lines = [];
+  const sides = [["父内", h && h.sire ? crossOccFromName(h.sire) : []],
+                 ["母内", h && h.dam ? crossOccFromName(h.dam) : []]];
+  for(const [label, occs] of sides){
+    const list = withinInbredList(occs);
+    if(!list.length) continue;
+    const items = list.slice(0, 4).map(c =>
+      c.name + " " + c.pairs.map(pr => pr[0] + "×" + pr[1]).join("・"));
+    lines.push("<div class='sub' style='margin-top:4px;'>" + label + "：" + items.join("／")
+      + (list.length > 4 ? " ほか" : "") + "</div>");
+  }
+  return lines.join("");
+}
 function inbredPedigreeHtml(h){ /* 馬詳細の血統に、危険度に関係なくクロスを表示する。派生経路は重ねて出さない */
-  if(!h || !h.sire || !h.dam) return "";
-  const list = inbredCrossAll(h.sire, h.dam);
-  if(!list.length) return "";
-  const mir = miracleCrossOf(h.sire, h.dam);
-  const items = list.slice(0, 4).map(c => {
-    const miracle = !!mir && mir.key === c.key;
-    return c.name + " " + c.pairs.map(pr => pr[0] + "×" + pr[1]).join("・") + "（血量" + (Math.round(c.pct * 100) / 100) + "%）" + (miracle ? " <span class='ok'>✨奇跡の血量</span>" : "");
-  });
-  return "<div class='sub' style='margin-top:4px;'>インブリード：" + items.join("／") + (list.length > 4 ? " ほか" : "") + "</div>";
+  if(!h || (!h.sire && !h.dam)) return "";
+  let html = "";
+  if(h.sire && h.dam){
+    const list = inbredCrossAll(h.sire, h.dam);
+    if(list.length){
+      const mir = miracleCrossOf(h.sire, h.dam);
+      const items = list.slice(0, 4).map(c => {
+        const miracle = !!mir && mir.key === c.key;
+        return c.name + " " + c.pairs.map(pr => pr[0] + "×" + pr[1]).join("・") + "（血量" + (Math.round(c.pct * 100) / 100) + "%）" + (miracle ? " <span class='ok'>✨奇跡の血量</span>" : "");
+      });
+      html += "<div class='sub' style='margin-top:4px;'>インブリード：" + items.join("／") + (list.length > 4 ? " ほか" : "") + "</div>";
+    }
+  }
+  return html + withinInbredHtml(h);
 }
 
 function inbreedNote(m, st){
@@ -10261,13 +10359,21 @@ for(const st of DATA.stallions){ if(st.dam){ if(!PEDIGREE_DAMS[st.dam]) PEDIGREE
    約9秒・年表約3.6秒）。親子関係・血統は生まれた後に変わらないので、頭数構成を鍵に
    索引を一度だけ作って使い回す。戦績は results.push の一箇所でだけ増えるため、その
    版数（_resVer）も集計キャッシュの鍵に含める。読み込み時は normalizeLoaded で無効化する */
-let _idx = null, _idxKey = "", _resVer = 0, _linesCache = null, _kidsCache = null;
+let _idx = null, _idxKey = "", _idxLens = null, _resVer = 0, _linesCache = null, _kidsCache = null;
 function _resultsCount(){ let n = 0; for(const h of S.horses) n += h.results ? h.results.length : 0; return n; }
 function _structKey(){ return S.horses.length + "/" + S.stallions.length + "/" + (S.soldHorses || []).length + "/" + (S.salePool || []).length + "/" + (S.candidates || []).length + "/" + (S.rivalHorses || []).length + "/" + (S.rivalMares || []).length + "/" + (S.marePool || []).length + "/" + (S.giftQueue || []).length + "/" + (S.auctionPool || []).length + "/" + (S.lineStubs || []).length + "/" + _pedVer; }
 function invalidateIdx(){ _idx = null; _linesCache = null; _kidsCache = null; }
 function horseIdx(){
+  /* 高速経路：頭数構成を数値のまま比べる（クロス判定が祖先1頭ごとにここを通るため、
+     文字列キーの生成自体が読み込み時の一括補完で支配的になっていた） */
+  if(_idx && _idxLens
+    && _idxLens[0] === S.horses.length && _idxLens[1] === S.stallions.length
+    && _idxLens[2] === (S.soldHorses || []).length && _idxLens[3] === (S.salePool || []).length
+    && _idxLens[4] === (S.candidates || []).length && _idxLens[5] === (S.rivalHorses || []).length
+    && _idxLens[6] === (S.rivalMares || []).length && _idxLens[7] === (S.marePool || []).length
+    && _idxLens[8] === (S.giftQueue || []).length && _idxLens[9] === (S.auctionPool || []).length
+    && _idxLens[10] === (S.lineStubs || []).length && _idxLens[11] === _pedVer) return _idx;
   const key = _structKey();
-  if(_idx && _idxKey === key) return _idx;
   const byId = new Map(), byName = new Map(), maresByName = new Map(), realIds = new Set();
   const bySire = new Map(), byDamId = new Map(), byDamNameNoId = new Map(), posOf = new Map();
   const soldById = new Map(), soldMaresByName = new Map(), person = new Map();
@@ -10305,6 +10411,9 @@ function horseIdx(){
   for(const sb of (S.lineStubs || [])){ if(sb.id != null && !byId.has(sb.id)) byId.set(sb.id, sb); }
   _idx = { byId, byName, maresByName, realIds, bySire, byDamId, byDamNameNoId, posOf, soldById, soldMaresByName, person };
   _idxKey = key;
+  _idxLens = [S.horses.length, S.stallions.length, (S.soldHorses || []).length, (S.salePool || []).length,
+    (S.candidates || []).length, (S.rivalHorses || []).length, (S.rivalMares || []).length, (S.marePool || []).length,
+    (S.giftQueue || []).length, (S.auctionPool || []).length, (S.lineStubs || []).length, _pedVer];
   return _idx;
 }
 function personRec(name){

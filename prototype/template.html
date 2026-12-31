@@ -9314,16 +9314,82 @@ function miracleCrossOf(stName, mareName){
   _miracleCrossCache.set(ck, r);
   return r;
 }
+/* 父内・母内インブリード（表示のみ）：片側の中で重なる祖先を出す。
+   配合評価・11区分・血量・選定・故障・受胎には入れない。
+   派生経路の除外は父母クロスと同じ考え方で、近い重なりの内側
+   （重なった祖先の親など、両出現ともその祖先の別出現の下にある組）は出さない。
+   同じ中間祖先の同じ出現の下にある重なりは、その中間祖先自身の内側の
+   インブリードとして残す */
+function withinInbredList(occs){
+  const byKey = {};
+  const seenRoute = new Set();
+  for(const o of occs){
+    if(!o || !o.key) continue;
+    const rk = o.key + "|" + (o.route || "");
+    if(seenRoute.has(rk)) continue;
+    seenRoute.add(rk);
+    (byKey[o.key] = byKey[o.key] || []).push(o);
+  }
+  const isDerived = (x, y) => {
+    for(let i = 0; i < x.path.length - 1; i++){
+      for(let j = 0; j < y.path.length - 1; j++){
+        if(x.path[i] && x.path[i] === y.path[j]
+          && (x.route || "").slice(0, i) !== (y.route || "").slice(0, j)) return true;
+      }
+    }
+    return false;
+  };
+  const out = [];
+  for(const key in byKey){
+    const list = byKey[key];
+    if(list.length < 2) continue;
+    const pairSet = new Set(), pairs = [];
+    for(let i = 0; i < list.length; i++){
+      for(let j = i + 1; j < list.length; j++){
+        if(isDerived(list[i], list[j])) continue;
+        const a = Math.min(list[i].gen, list[j].gen), b = Math.max(list[i].gen, list[j].gen);
+        const pk = a + "x" + b;
+        if(pairSet.has(pk)) continue;
+        pairSet.add(pk);
+        pairs.push([a, b]);
+      }
+    }
+    if(!pairs.length) continue;
+    pairs.sort((p, q) => (p[0] + p[1]) - (q[0] + q[1]) || p[0] - q[0]);
+    out.push({ name: list[0].name, key, pairs, sum: pairs[0][0] + pairs[0][1] });
+  }
+  out.sort((x, y) => x.sum - y.sum || x.name.localeCompare(y.name));
+  return out;
+}
+function withinInbredHtml(h){
+  const lines = [];
+  const sides = [["父内", h && h.sire ? crossOccFromName(h.sire) : []],
+                 ["母内", h && h.dam ? crossOccFromName(h.dam) : []]];
+  for(const [label, occs] of sides){
+    const list = withinInbredList(occs);
+    if(!list.length) continue;
+    const items = list.slice(0, 4).map(c =>
+      c.name + " " + c.pairs.map(pr => pr[0] + "×" + pr[1]).join("・"));
+    lines.push("<div class='sub' style='margin-top:4px;'>" + label + "：" + items.join("／")
+      + (list.length > 4 ? " ほか" : "") + "</div>");
+  }
+  return lines.join("");
+}
 function inbredPedigreeHtml(h){ /* 馬詳細の血統に、危険度に関係なくクロスを表示する。派生経路は重ねて出さない */
-  if(!h || !h.sire || !h.dam) return "";
-  const list = inbredCrossAll(h.sire, h.dam);
-  if(!list.length) return "";
-  const mir = miracleCrossOf(h.sire, h.dam);
-  const items = list.slice(0, 4).map(c => {
-    const miracle = !!mir && mir.key === c.key;
-    return c.name + " " + c.pairs.map(pr => pr[0] + "×" + pr[1]).join("・") + "（血量" + (Math.round(c.pct * 100) / 100) + "%）" + (miracle ? " <span class='ok'>✨奇跡の血量</span>" : "");
-  });
-  return "<div class='sub' style='margin-top:4px;'>インブリード：" + items.join("／") + (list.length > 4 ? " ほか" : "") + "</div>";
+  if(!h || (!h.sire && !h.dam)) return "";
+  let html = "";
+  if(h.sire && h.dam){
+    const list = inbredCrossAll(h.sire, h.dam);
+    if(list.length){
+      const mir = miracleCrossOf(h.sire, h.dam);
+      const items = list.slice(0, 4).map(c => {
+        const miracle = !!mir && mir.key === c.key;
+        return c.name + " " + c.pairs.map(pr => pr[0] + "×" + pr[1]).join("・") + "（血量" + (Math.round(c.pct * 100) / 100) + "%）" + (miracle ? " <span class='ok'>✨奇跡の血量</span>" : "");
+      });
+      html += "<div class='sub' style='margin-top:4px;'>インブリード：" + items.join("／") + (list.length > 4 ? " ほか" : "") + "</div>";
+    }
+  }
+  return html + withinInbredHtml(h);
 }
 
 function inbreedNote(m, st){
