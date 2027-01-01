@@ -316,21 +316,103 @@ function generalRaces(y,m,w){
      名前付きレースのある場がその週の開催場。名前付きを入れた残りを季節の内訳で埋める。
      1月〜5月は3歳戦が世代限定で古馬クラス戦は4歳以上、6月以降は3歳以上。
      2歳1勝クラスと3勝クラスの一般戦は置かない（名前付きのみ）。
-     距離は場ごとの距離メニューから選ぶ。 */
+     距離は、条件戦の施行距離として場ごとに置いたメニューと、クラスごとの範囲の
+     重なりから選ぶ。東京芝2500m・京都芝3000mのような名前付きだけの距離は入れない。
+     馬場の比率はクラスごとに分け、距離は1200〜2000mを厚く、2200m以上を薄くする。
+     牝馬限定の一般戦は週4〜7鞍とし、2歳・3歳限定の新馬・未勝利と3歳1勝クラスへ、
+     その週の対象枠数に比例して配分する。 */
   const out = [];
   const mk = (name, course, surface, dist, cond, cls) => ({name, grade:cls, sector:"central", category:"general", racecourse:course, surface, distance_m:dist, conditions:cond, month:m, wom:w, general:true});
   const MENU = {
-    "東京": {"芝":[1400,1600,1800,2000,2400,2500], "ダート":[1300,1400,1600,2100]},
+    "東京": {"芝":[1400,1600,1800,2000,2400], "ダート":[1300,1400,1600,2100]},
     "中山": {"芝":[1200,1600,1800,2000,2200,2500], "ダート":[1200,1800,2400]},
-    "京都": {"芝":[1200,1400,1600,1800,2000,2200,2400,3000], "ダート":[1200,1400,1800,1900]},
+    "京都": {"芝":[1200,1400,1600,1800,2000,2200,2400], "ダート":[1200,1400,1800,1900]},
     "阪神": {"芝":[1200,1400,1600,1800,2000,2200,2400,2600], "ダート":[1200,1400,1800,2000]},
-    "中京": {"芝":[1200,1400,1600,2000,2200], "ダート":[1200,1400,1800,1900]},
+    "中京": {"芝":[1200,1400,1600,1800,2000,2200], "ダート":[1200,1400,1800,1900]},
     "新潟": {"芝":[1000,1200,1400,1600,1800,2000,2200,2400], "ダート":[1200,1800]},
-    "小倉": {"芝":[1200,1800,2000,2600], "ダート":[1000,1700]},
-    "福島": {"芝":[1200,1800,2000,2600], "ダート":[1150,1700]},
-    "函館": {"芝":[1200,1800,2000,2600], "ダート":[1000,1700]},
+    "小倉": {"芝":[1200,1700,1800,2000,2600], "ダート":[1000,1700]},
+    "福島": {"芝":[1200,1700,1800,2000,2600], "ダート":[1150,1700]},
+    "函館": {"芝":[1200,1700,1800,2000,2600], "ダート":[1000,1700]},
     "札幌": {"芝":[1200,1500,1800,2000,2600], "ダート":[1000,1700]}
   };
+  /* クラスごとの距離範囲（2026-12-16に決めた範囲を、場ごとの施行距離に合わせて読む）。
+     札幌芝1500m、小倉・福島・函館芝1700m、地方場のダート1000・1150・1700mのような
+     場固有の距離は、範囲の中にあれば使う。範囲の外にある長距離は、実際にそのクラスで
+     施行される場だけを例外として開ける。 */
+  const LOCAL_LONG = ["小倉","福島","函館","札幌"];
+  function rangeOf(k){
+    if(k === "2歳新馬") return {"芝": m <= 7 ? [1200,2000] : [1400,1800], "ダート":[1000,1800]};
+    if(k === "2歳未勝利") return {"芝":[1400,2000], "ダート":[1000,1800]};
+    if(k === "2歳1勝") return {"芝":[1400,1800], "ダート":[1200,1800]};
+    if(k === "3歳新馬") return {"芝":[1400,2000], "ダート":[1000,1800]};
+    if(k === "3歳未勝利") return {"芝":[1200,2400], "ダート":[1000,2100]};
+    if(k.endsWith("1勝")) return {"芝":[1200,2400], "ダート":[1000,2100]};
+    if(k.endsWith("2勝")) return {"芝":[1200,2400], "ダート":[1000,2000]};
+    if(k.endsWith("3勝")) return {"芝":[1400,2200], "ダート":[1200,2100]};
+    return {"芝":[1200,2400], "ダート":[1000,2100]};
+  }
+  function distAllowed(k, course, surf, d){
+    const rg = rangeOf(k)[surf];
+    if(d >= rg[0] && d <= rg[1]){
+      if(k === "3歳未勝利" && course === "新潟" && surf === "芝" && d === 2400) return false;
+      if(k.endsWith("2勝") && course === "新潟" && surf === "芝" && d === 2400) return false;
+      return true;
+    }
+    if(surf === "芝" && d === 2600 && LOCAL_LONG.includes(course) && (k.endsWith("1勝") || k.endsWith("2勝"))) return true;
+    if(k.endsWith("2勝") && course === "中山" && surf === "芝" && d === 2500) return true;
+    if(k.endsWith("2勝") && course === "阪神" && surf === "芝" && d === 2600) return true;
+    if(k.endsWith("2勝") && course === "中山" && surf === "ダート" && d === 2400) return true;
+    if(k.endsWith("3勝") && course === "中山" && surf === "芝" && d === 2500) return true;
+    return false;
+  }
+  function menuOf(k, course, surf){
+    return MENU[course][surf].filter(d => distAllowed(k, course, surf, d));
+  }
+  /* 馬場の比率はクラスごと。未勝利はダートを厚く、2勝クラスは芝をやや厚くする。 */
+  const TURF_RATE = {
+    "2歳新馬":0.56, "2歳未勝利":0.46, "3歳新馬":0.62, "3歳未勝利":0.42,
+    "3歳1勝":0.52, "4歳以上1勝":0.40, "3歳以上1勝":0.42,
+    "4歳以上2勝":0.55, "3歳以上2勝":0.55
+  };
+  /* 牝馬限定は2歳・3歳限定だけ。週4〜7鞍の範囲に収め、その週の対象枠数の
+     15%を目安に鞍数を決める。開催場が少ない週は4鞍、多い週は6〜7鞍になる。
+     クラスへの配分は対象枠数に比例させる。一般戦の枠の中で条件を替えるだけなので、
+     鞍数の大枠は変えない。 */
+  const FILLY_CLASSES = ["2歳新馬", "2歳未勝利", "3歳新馬", "3歳未勝利", "3歳1勝"];
+  const FILLY_MIN_PER_WEEK = 4;
+  const FILLY_MAX_PER_WEEK = 7;
+  const FILLY_TARGET_RATE = 0.15;
+  function distWeight(k, surf, d){
+    const base = {1000:3, 1150:3, 1200:10, 1300:6, 1400:10, 1500:6, 1600:10, 1700:7, 1800:10, 1900:5, 2000:9, 2100:3, 2200:3, 2400:2, 2500:1, 2600:1}[d] || 1;
+    if(k.endsWith("新馬")){
+      if(d === 1200 || d === 2000) return base * 0.5;
+      if(d === 1000 || d === 1150) return base * 0.7;
+      return base;
+    }
+    if(k.endsWith("未勝利") && d >= 2200) return base * 0.7;
+    if(k.endsWith("1勝") && d === 2600) return base * 0.8;
+    if(k.endsWith("2勝") && d >= 2400) return base * 0.8;
+    return base;
+  }
+  function hash01(a, b, c, d){
+    let x = (a ^ Math.imul(b + 1, 0x9e3779b1) ^ Math.imul(c + 1, 0x85ebca6b) ^ Math.imul(d + 1, 0xc2b2ae35)) >>> 0;
+    x = Math.imul(x ^ (x >>> 13), 1274126177) >>> 0;
+    return ((x ^ (x >>> 16)) >>> 0) / 4294967296;
+  }
+  function weightedPick(k, surf, dists, u){
+    let total = 0;
+    for(const d of dists) total += distWeight(k, surf, d);
+    let x = u * total;
+    for(const d of dists){ x -= distWeight(k, surf, d); if(x < 0) return d; }
+    return dists[dists.length - 1];
+  }
+  function weightedOrder(k, surf, dists, abs, ci, slot){
+    return dists.slice().sort((a, b) => {
+      const ua = Math.max(1e-9, hash01(abs, ci, slot, a + (surf === "芝" ? 10000 : 20000)));
+      const ub = Math.max(1e-9, hash01(abs, ci, slot, b + (surf === "芝" ? 10000 : 20000)));
+      return (-Math.log(ua) / distWeight(k, surf, a)) - (-Math.log(ub) / distWeight(k, surf, b));
+    });
+  }
   /* 季節の内訳（1組12鞍あたりの目標。名前付きの同クラス特別を含む） */
   let T;
   if(m<=3)      T = {"3歳未勝利":4, "3歳新馬":2, "3歳1勝":1, "4歳以上1勝":2, "4歳以上2勝":2, "名前付き":1};
@@ -368,6 +450,15 @@ function generalRaces(y,m,w){
     }
   }
   const abs = absOf(y, m, w);
+  /* 同じ条件は土日の2鞍まで。名前付きレースも数に入れ、生成側が3鞍目を作らない。
+     3鞍目になる抽選は、同じクラス・年齢条件のまま馬場・距離を振り替えて鞍数を保つ。 */
+  const sameCondCount = new Map();
+  const sameCondKey = r => [r.sector || "central", r.racecourse || "", r.grade || "", r.surface || "", r.distance_m || "", r.conditions || ""].join("|");
+  for(const course of Object.keys(named)) for(const r of named[course]){
+    const key = sameCondKey(r);
+    sameCondCount.set(key, (sameCondCount.get(key) || 0) + 1);
+  }
+  const coursePlans = [];
   for(const course of Object.keys(named)){
     const list = named[course];
     const cnt = {};
@@ -394,24 +485,115 @@ function generalRaces(y,m,w){
       }
       if(!trimmed) break;
     }
+    coursePlans.push({course, fill, maidenKey, oneKey});
+  }
+  /* 牝馬限定の配分は、開催場ごとの枠数が全部決まってから週単位で行う。
+     クラスへの配分は対象枠数に比例させ、端数は不足分に比例する重みで
+     決定的ハッシュにより配るため、季節ごとのクラス構成に合わせて平均も比例に寄る。
+     同じクラスの中では開催場を回して取り、1場へ偏らせない。 */
+  const fillySlots = new Set();
+  {
+    const slotsByClass = {};
+    let eligibleTotal = 0;
+    for(const plan of coursePlans){
+      let slot = 0;
+      for(const k of Object.keys(plan.fill)){
+        for(let i = 0; i < plan.fill[k]; i++, slot++){
+          if(!FILLY_CLASSES.includes(k)) continue;
+          (slotsByClass[k] = slotsByClass[k] || []).push({course: plan.course, i, slot});
+          eligibleTotal++;
+        }
+      }
+    }
+    const target = Math.min(eligibleTotal, Math.max(FILLY_MIN_PER_WEEK, Math.min(FILLY_MAX_PER_WEEK, Math.round(eligibleTotal * FILLY_TARGET_RATE))));
+    if(target > 0){
+      const classes = FILLY_CLASSES.filter(k => slotsByClass[k] && slotsByClass[k].length);
+      const alloc = {};
+      let assigned = 0;
+      for(const k of classes){
+        alloc[k] = Math.floor(target * slotsByClass[k].length / eligibleTotal);
+        assigned += alloc[k];
+      }
+      const remainderOrder = classes.slice().sort((a, b) => {
+        const score = k => {
+          const ideal = target * slotsByClass[k].length / eligibleTotal;
+          const frac = Math.max(1e-9, ideal - Math.floor(ideal));
+          const u = Math.max(1e-9, hash01(abs, FILLY_CLASSES.indexOf(k), 991, 17));
+          return -Math.log(u) / frac;
+        };
+        return score(a) - score(b);
+      });
+      for(const k of remainderOrder){
+        if(assigned >= target) break;
+        if(alloc[k] < slotsByClass[k].length){ alloc[k]++; assigned++; }
+      }
+      for(const k of classes){
+        if(!alloc[k]) continue;
+        const byCourse = {};
+        for(const s of slotsByClass[k]) (byCourse[s.course] = byCourse[s.course] || []).push(s);
+        const courseOrder = Object.keys(byCourse).sort((a, b) =>
+          hash01(abs, COURSES.indexOf(a), FILLY_CLASSES.indexOf(k), 733) -
+          hash01(abs, COURSES.indexOf(b), FILLY_CLASSES.indexOf(k), 733));
+        for(const course of courseOrder){
+          byCourse[course].sort((a, b) =>
+            hash01(abs, COURSES.indexOf(course) * 100 + a.slot, FILLY_CLASSES.indexOf(k), 733) -
+            hash01(abs, COURSES.indexOf(course) * 100 + b.slot, FILLY_CLASSES.indexOf(k), 733));
+        }
+        let taken = 0;
+        while(taken < alloc[k]){
+          let progressed = false;
+          for(const course of courseOrder){
+            if(taken >= alloc[k]) break;
+            const s = byCourse[course].shift();
+            if(s){ fillySlots.add(course + "|" + k + "|" + s.i); taken++; progressed = true; }
+          }
+          if(!progressed) break;
+        }
+      }
+    }
+  }
+  for(const plan of coursePlans){
+    const {course, fill, maidenKey, oneKey} = plan;
     const ci = COURSES.indexOf(course);
     let slot = 0;
     for(const k of Object.keys(fill)){
       const [nm, cond, cls] = CLS[k];
       for(let i = 0; i < fill[k]; i++, slot++){
-        const h1 = jumpHash(abs, ci, slot, 11), h2 = jumpHash(abs, ci, slot, 23);
-        const turf = h1 < 0.58;
-        const surf = turf ? "芝" : "ダート";
-        let menu = MENU[course][surf].slice();
-        if(cls === "新馬" || cond === "2歳") menu = menu.filter(d => d <= 2000);
-        if(!menu.length) menu = MENU[course][surf];
-        let dist = menu[Math.floor(h2 * menu.length) % menu.length];
-        /* 長距離の受け皿：未勝利・1勝の最後の1鞍は場の長距離に寄せる */
+        const h1 = hash01(abs, ci, slot, 11), h2 = hash01(abs, ci, slot, 23);
+        let firstSurf = h1 < (TURF_RATE[k] == null ? 0.5 : TURF_RATE[k]) ? "芝" : "ダート";
+        if(!menuOf(k, course, firstSurf).length) firstSurf = firstSurf === "芝" ? "ダート" : "芝";
+        let firstDist = weightedPick(k, firstSurf, menuOf(k, course, firstSurf), h2);
+        /* 長距離の受け皿：未勝利・1勝の最後の1鞍は、クラス範囲内の芝長距離に寄せる。
+           2歳戦では範囲内に2200m以上が無いため、この処理で2000m以下制限を上書きしない。 */
         if(i === fill[k] - 1 && (k === maidenKey || k === oneKey)){
-          const longs = MENU[course]["芝"].filter(d => d >= 2200);
-          if(longs.length && jumpHash(abs, ci, slot, 37) < 0.6){ dist = longs[Math.floor(h2 * longs.length) % longs.length]; out.push(mk(nm, course, "芝", dist, cond, cls)); continue; }
+          const longs = menuOf(k, course, "芝").filter(d => d >= 2200);
+          if(longs.length && hash01(abs, ci, slot, 37) < 0.6){
+            firstSurf = "芝";
+            firstDist = weightedPick(k, "芝", longs, h2);
+          }
         }
-        out.push(mk(nm, course, surf, dist, cond, cls));
+        const fillyEligible = FILLY_CLASSES.includes(k);
+        const fillyFirst = fillySlots.has(course + "|" + k + "|" + i);
+        const candidates = [];
+        const addCandidate = (candidateSurf, candidateDist) => {
+          if(!candidates.some(c => c[0] === candidateSurf && c[1] === candidateDist)) candidates.push([candidateSurf, candidateDist]);
+        };
+        addCandidate(firstSurf, firstDist);
+        for(const candidateSurf of [firstSurf, firstSurf === "芝" ? "ダート" : "芝"]){
+          for(const candidateDist of weightedOrder(k, candidateSurf, menuOf(k, course, candidateSurf), abs, ci, slot)){
+            addCandidate(candidateSurf, candidateDist);
+          }
+        }
+        let chosen = null;
+        for(const filly of fillyEligible ? [fillyFirst, !fillyFirst] : [false]){
+          for(const candidate of candidates){
+            const race = mk(nm, course, candidate[0], candidate[1], filly ? cond + "牝" : cond, cls);
+            const key = sameCondKey(race);
+            if((sameCondCount.get(key) || 0) < 2){ chosen = race; sameCondCount.set(key, (sameCondCount.get(key) || 0) + 1); break; }
+          }
+          if(chosen) break;
+        }
+        if(chosen) out.push(chosen);
       }
     }
   }
@@ -5731,7 +5913,11 @@ function rivalWeekPass(wk, ranKeys){
      従来はカレンダー順だったため、同じ週のGII・GIII（京都大賞典や2400mのGIII群）が
      先に強い馬を取り切り、GIに弱い馬しか残らなかった（凱旋門賞のレースRが89前後に沈んだ主因） */
   const ordered = [...wk].sort((a, b) => (raceLevelOf(b.grade) - raceLevelOf(a.grade)) || ((prizeTable(b)[0] || 0) - (prizeTable(a)[0] || 0))); /* 同格内は1着賞金の高い順：凱旋門賞のような大レースが先に最強層を確保する（自牧場の自動出走でも賞金は行き先の優先材料） */
+  const handledRivalKeys = new Set(); /* 同じ登録キーの他牧場馬も1回だけ走らせる */
   for(const race of ordered){
+    const rivalKey = raceKeyOf(absWeek(), race);
+    if(handledRivalKeys.has(rivalKey)) continue;
+    handledRivalKeys.add(rivalKey);
     if(isJumpRace(race)){
       /* 障害レース：障害専任の他牧場馬がキャリアを積む場として実施する。
          一般戦（障害未勝利・障害オープン）は無名馬で埋めて実施し、重賞・特別は生成馬で埋めて
@@ -6147,9 +6333,12 @@ function advanceWeek(){
   const wk = racesThisWeek(S.year, S.month, S.week);
   rebuildRivalPlanForCurrentWeek(); /* 他牧場の登録は前週に済んでいる。当週は登録済みの分だけを使う（当週の新規登録はしない） */
   const ranKeys = new Set(); /* テスト版：自牧場が走ったレースは他牧場だけの実施をしない */
+  const handledEntryKeys = new Set(); /* 同じ登録キーのレースが複数あっても、登録馬の実施は1回だけ */
   for(const race of wk){
     const key = raceKeyOf(absWeek(), race);
+    if(handledEntryKeys.has(key)) continue;
     const entries = S.horses.filter(h=>h.entries && h.entries[absWeek()] && h.entries[absWeek()].key===key && h.status==="racehorse" && !h.retired && !isInjured(h));
+    if(entries.length) handledEntryKeys.add(key);
     /* 安全網（v2.1）：年齢条件だけはレース日時点で再判定し、外れた登録は実施せず落とす（週のトピックに残す）。
        旧セーブに残った不正な先行登録への保険で、通常の登録フローでは発生しない */
     const runnable = [];
